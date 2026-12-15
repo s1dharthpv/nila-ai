@@ -17,4 +17,5 @@ This is a small project maintained by one person. I read every report, but I can
 - Check **Nila Log** (System Manager) to see how Nila handled the request, and the Error Log for anything that failed.
 - If the orb does not appear, check that Nila Settings is enabled and that your role has a Nila Role Policy with at least one tool.
 - If a model is not answering, use **Test provider** on the Nila Provider record.
+- If the microphone button is grey, your browser has no speech recognition (Firefox, for example). If it does nothing, allow microphone access for the site in your browser settings. Voice also has to be switched on for your role.
 - After updating the app, run `bench build --apps nila_ai` and clear the browser cache if the orb looks out of date.

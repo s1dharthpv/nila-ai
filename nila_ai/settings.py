@@ -19,6 +19,12 @@ DEFAULTS = {
 
 
 DEFAULT_FLOATS = {"monthly_cost_cap": 0.0}
+DEFAULT_TEXTS = {"voice_language": "en-IN", "voice_name": ""}
+
+
+def get_text(name: str) -> str:
+	value = frappe.db.get_single_value("Nila Settings", name)
+	return str(DEFAULT_TEXTS[name] if value in (None, "") else value)
 
 
 def get_float(name: str) -> float:

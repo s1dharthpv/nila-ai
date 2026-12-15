@@ -7,9 +7,11 @@ from frappe import _
 from frappe.utils import cstr
 
 from nila_ai import settings
+from nila_ai import voice as voice_confirmations
 from nila_ai.brain import fastpath, gate
 from nila_ai.llm import chain
 from nila_ai.llm import loop as model_loop
+from nila_ai.proposals import ReadBackNeeded
 from nila_ai.tools.registry import NilaError, get_tool, validate_args
 
 NO_MATCH = (
@@ -35,6 +37,7 @@ def write_log(user, text, route, status, tool=None, reason="", started=None, usa
 				"tokens_in": (usage or {}).get("tokens_in", 0),
 				"tokens_out": (usage or {}).get("tokens_out", 0),
 				"cost": (usage or {}).get("cost", 0),
+				"via_voice": 1 if frappe.flags.get("nila_voice") else 0,
 			}
 		).insert(ignore_permissions=True)
 	except Exception:
@@ -47,6 +50,9 @@ def _reply(route, status, text, **extra):
 
 def _model_route(user, text, policy, started):
 	out = model_loop.run(text, policy)
+	pending = voice_confirmations.store(out["confirmation"]) if out.get("confirmation") else None
+	if pending:
+		out["status"], out["text"], out["reason"] = "Confirm", pending["text"], "read-back"
 	write_log(
 		user,
 		text,
@@ -65,10 +71,20 @@ def _model_route(user, text, policy, started):
 		rows=out["rows"],
 		proposal=out["proposal"],
 		receipt=out["receipt"],
+		confirmation=pending,
 	)
 
 
-def handle(text: str) -> dict:
+def handle(text: str, voice: bool = False) -> dict:
+	"""One request. A spoken one never stages a draft directly: it is read back and confirmed first (see voice.py)."""
+	frappe.flags.nila_voice = bool(voice)
+	try:
+		return _handle(text, voice)
+	finally:
+		frappe.flags.nila_voice = False
+
+
+def _handle(text: str, voice: bool) -> dict:
 	started = time.monotonic()
 	user = frappe.session.user
 	text = cstr(text).strip()[:500]
@@ -77,6 +93,9 @@ def handle(text: str) -> dict:
 	if policy is None:
 		write_log(user, text, "Refused", "Refused", reason=reason, started=started)
 		return _reply("Refused", "Refused", reason)
+	if voice and not policy.voice:
+		write_log(user, text, "Refused", "Refused", reason="voice not enabled", started=started)
+		return _reply("Refused", "Refused", _("Voice is not switched on for your role."))
 	if not text:
 		return _reply("No match", "OK", "Ask me something, for example: what needs me today?")
 	if not gate.within_cap(policy):
@@ -108,6 +127,10 @@ def handle(text: str) -> dict:
 	except NilaError as e:
 		write_log(user, text, "Fast", "Error", tool=found.tool, reason=str(e), started=started)
 		return _reply("Fast", "Error", cstr(e), tool=found.tool)
+	except ReadBackNeeded as rb:
+		pending = voice_confirmations.store(rb)
+		write_log(user, text, "Fast", "Confirm", tool=found.tool, reason="read-back", started=started)
+		return _reply("Fast", "Confirm", pending["text"], tool=found.tool, confirmation=pending)
 	except frappe.PermissionError:
 		write_log(user, text, "Fast", "Refused", tool=found.tool, reason="permission", started=started)
 		return _reply("Fast", "Refused", _("You do not have permission to see that data."), tool=found.tool)

@@ -13,6 +13,7 @@ from frappe.utils import get_first_day, nowdate
 from nila_ai import settings
 from nila_ai.llm import chain, recorder, redact
 from nila_ai.llm.types import LLMError, LLMRequest, Message, ToolSpec
+from nila_ai.proposals import ReadBackNeeded
 from nila_ai.tools.registry import DRAFT, NilaError, get_tool, validate_args
 
 MAX_ROWS = 20
@@ -85,6 +86,15 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 		out = tool.handler(args)
 	except NilaError as e:
 		return _wrap({"error": str(e)})
+	except ReadBackNeeded as rb:
+		# A spoken request: the draft is read back to the person and staged only if they confirm.
+		state["confirmation"] = rb
+		steps.append({"tool": call.name, "title": tool.title, "args": args, "pending_confirmation": True})
+		return _wrap(
+			{
+				"note": "The person will be asked to confirm this draft aloud before it is staged. Nothing is staged yet."
+			}
+		)
 	except frappe.PermissionError:
 		steps.append({"tool": call.name, "refused": True})
 		return _wrap({"error": "The user does not have permission to see that data."})
@@ -136,7 +146,11 @@ def run(text: str, policy) -> dict:
 	specs = [ToolSpec(t.key, t.description, schema_for(t)) for t in tools.values()]
 	messages = [Message("user", text)]
 	max_steps = settings.get("max_tool_steps")
-	steps, state, final = [], {"rows": [], "proposal": None, "withheld": set(), "tainted": False}, ""
+	steps, state, final = (
+		[],
+		{"rows": [], "proposal": None, "withheld": set(), "tainted": False, "confirmation": None},
+		"",
+	)
 	budget = settings.get("max_tokens_per_request")
 
 	for round_ in range(max_steps + 1):
@@ -198,16 +212,25 @@ def run(text: str, policy) -> dict:
 		final = ""
 	if not final:
 		final = "I could not finish that. Try a narrower question."
-	return _outcome("OK", final, usage, steps=steps, rows=state["rows"], proposal=state["proposal"])
+	return _outcome(
+		"OK",
+		final,
+		usage,
+		steps=steps,
+		rows=state["rows"],
+		proposal=state["proposal"],
+		confirmation=state["confirmation"],
+	)
 
 
-def _outcome(status, text, usage, reason="", steps=None, rows=None, proposal=None) -> dict:
+def _outcome(status, text, usage, reason="", steps=None, rows=None, proposal=None, confirmation=None) -> dict:
 	used = [s for s in (steps or []) if not s.get("refused")]
 	return {
 		"status": status,
 		"text": text,
 		"rows": rows or [],
 		"proposal": proposal,
+		"confirmation": confirmation,
 		"tool": used[-1]["tool"] if used else None,
 		"reason": reason,
 		"usage": usage,

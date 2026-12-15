@@ -19,7 +19,8 @@
   "model",
   "tokens_in",
   "tokens_out",
-  "cost"
+  "cost",
+  "via_voice"
  ],
  "fields": [
   {
@@ -100,13 +101,20 @@
    "fieldtype": "Float",
    "label": "Estimated cost",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "via_voice",
+   "fieldtype": "Check",
+   "label": "Spoken",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-11 16:41:15.674938",
+ "modified": "2026-12-15 17:38:31.370250",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Log",

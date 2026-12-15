@@ -39,6 +39,14 @@ MAPPERS = {
 }
 
 
+class ReadBackNeeded(Exception):
+	"""Raised instead of staging when the request was spoken: the draft must be read back and confirmed first."""
+
+	def __init__(self, tool_key: str, payload: dict, summary: str):
+		super().__init__(summary)
+		self.tool_key, self.payload, self.summary = tool_key, payload, summary
+
+
 def digest(payload) -> str:
 	blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
 	return hashlib.sha256(blob.encode()).hexdigest()
@@ -65,6 +73,8 @@ def create_proposal(tool_key: str, payload: dict, summary: str) -> str:
 	from nila_ai.brain import gate
 
 	check_payload(payload)
+	if frappe.flags.get("nila_voice"):
+		raise ReadBackNeeded(tool_key, payload, summary)
 	is_map = "mapper" in payload
 	ttl = settings.get("proposal_ttl_hours")
 	policy, _reason = gate.resolve_policy(frappe.session.user)

@@ -64,7 +64,11 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 .chips button{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #d5dcf0;background:#f7f9ff;cursor:pointer;color:#3b55d9}
 form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #eef1f6}
 input{flex:1;font:inherit;padding:8px 10px;border:1px solid #cfd6e3;border-radius:10px;min-width:0}
-.mic,.send{font:inherit;border:1px solid #cfd6e3;background:#fff;border-radius:10px;padding:0 10px;cursor:pointer;display:flex;align-items:center}
+.mic,.spk,.send{font:inherit;border:1px solid #cfd6e3;background:#fff;border-radius:10px;padding:0 10px;cursor:pointer;display:flex;align-items:center}
+.mic:disabled{opacity:.45;cursor:not-allowed}
+.mic.on{background:#c9302c;color:#fff;border-color:#c9302c;animation:nila-mic 1s ease-in-out infinite}
+.spk[aria-pressed=false]{opacity:.5}
+@keyframes nila-mic{0%,100%{box-shadow:0 0 0 0 rgba(201,48,44,.5)}50%{box-shadow:0 0 0 6px rgba(201,48,44,0)}}
 .send{background:#3b55d9;color:#fff;border-color:#3b55d9}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55d9;outline-offset:2px}
 .tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid #eef1f6}
@@ -99,7 +103,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 @keyframes nila-talk-b{0%{opacity:0}50%{opacity:1}}
 @keyframes nila-startle{0%{transform:translate(0,-6px) scale(1.12)}100%{transform:translate(0,0) scale(1)}}
 @media (prefers-reduced-motion:reduce){.orb[data-face=think] .look,.orb[data-face=talk] .m-smile,.orb[data-face=talk] .m-open,.orb[data-face=wide] .look{animation:none}.orb[data-face=talk] .m-open{opacity:0}.orb[data-face=talk] .m-smile{opacity:1}}
-@media (prefers-reduced-motion:reduce){.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none}.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
 </style>
 <div class="caption" hidden></div>
 <button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
@@ -129,6 +133,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
   <div class="msgs" aria-live="polite"></div>
   <div class="chips"></div>
   <form>
+    <button class="mic" type="button" aria-label="Hold to talk" aria-pressed="false" title="Hold to talk" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="spk" type="button" aria-label="Spoken replies" aria-pressed="true" title="Spoken replies" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
     <input type="text" placeholder="Type a command" aria-label="Command" autocomplete="off">
     <button class="send" type="submit">Send</button>
   </form>
@@ -155,6 +161,14 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.tabBtns = this.root.querySelectorAll(".tab");
 			this.tabN = $(".tab .n");
 			this.formEl = $("form");
+			this.micBtn = $(".mic");
+			this.spkBtn = $(".spk");
+			this.voiceCfg = { enabled: false, lang: "en-IN", name: "" };
+			this.SR = null;
+			this.rec = null;
+			this.pending = null;
+			this.speaking = false;
+			this.muted = false;
 			this.tab = "chat";
 			this.findings = [];
 			this.pending = [];
@@ -188,6 +202,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				b.addEventListener("click", () => this.setTab(b.dataset.tab))
 			);
 			this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			this.initVoice();
 			this.setState("idle");
 			this.scheduleBlink();
 			let pending = null;
@@ -442,6 +457,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.tabN.textContent = n;
 		}
 		idleState() {
+			if (this.speaking) return this.setState("speaking");
 			this.setState(this.unseen > 0 && this.panel.hidden ? "alert" : "idle");
 		}
 		showCaption(text, ms) {
@@ -466,6 +482,21 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.chipTexts = (config && config.chips) || [];
 			this.orb.hidden = !this.enabled;
 			this.chips.textContent = "";
+			this.voiceCfg = {
+				enabled: !!(config && config.voice),
+				lang: (config && config.voice_language) || "en-IN",
+				name: (config && config.voice_name) || "",
+			};
+			this.SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+			this.micBtn.hidden = this.spkBtn.hidden = !this.voiceCfg.enabled;
+			this.micBtn.disabled = !this.SR;
+			this.micBtn.title = this.SR ? "Hold to talk" : "This browser cannot recognise speech";
+			try {
+				this.muted = localStorage.getItem("nila-voice-muted") === "1";
+			} catch (e) {
+				/* storage unavailable: replies are spoken */
+			}
+			this.spkBtn.setAttribute("aria-pressed", String(!this.muted));
 			this.chipTexts.forEach((t) => {
 				const b = document.createElement("button");
 				b.type = "button";
@@ -473,6 +504,333 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				b.addEventListener("click", () => this.ask(t));
 				this.chips.appendChild(b);
 			});
+		}
+
+		/* ---------- voice: browser speech in, browser speech out, nothing recorded by Nila ---------- */
+		initVoice() {
+			const m = this.micBtn;
+			m.addEventListener("pointerdown", (e) => {
+				e.preventDefault();
+				this.startListening();
+			});
+			["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
+				m.addEventListener(ev, () => this.stopListening())
+			);
+			m.addEventListener("keydown", (e) => {
+				if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+					e.preventDefault();
+					this.startListening();
+				}
+			});
+			m.addEventListener("keyup", (e) => {
+				if (e.key === " " || e.key === "Enter") this.stopListening();
+			});
+			this.spkBtn.addEventListener("click", () => {
+				this.muted = !this.muted;
+				this.spkBtn.setAttribute("aria-pressed", String(!this.muted));
+				if (this.muted && "speechSynthesis" in window) speechSynthesis.cancel();
+				else this.speak("Voice is on.");
+				try {
+					localStorage.setItem("nila-voice-muted", this.muted ? "1" : "0");
+				} catch (e) {
+					/* storage unavailable: the choice lasts until the page reloads */
+				}
+			});
+		}
+		voiceHint() {
+			try {
+				if (localStorage.getItem("nila-voice-hint")) return;
+				localStorage.setItem("nila-voice-hint", "1");
+			} catch (e) {
+				/* storage unavailable: show the hint every time */
+			}
+			this.addMsg(
+				"nila",
+				"A note on voice: your browser turns your speech into text. In some browsers, such as Chrome and Edge, that audio is processed by the browser's speech service. I only receive the text, and I never store audio."
+			);
+		}
+		startListening() {
+			if (!this.SR || this.rec || this.busy) return;
+			if ("speechSynthesis" in window) speechSynthesis.cancel();
+			const rec = new this.SR();
+			rec.lang = this.voiceCfg.lang;
+			rec.interimResults = true;
+			rec.continuous = false;
+			rec.maxAlternatives = 1;
+			let finalText = "";
+			let failed = false;
+			rec.onresult = (e) => {
+				let interim = "";
+				for (let i = e.resultIndex; i < e.results.length; i++) {
+					const r = e.results[i];
+					if (r.isFinal) finalText += r[0].transcript;
+					else interim += r[0].transcript;
+				}
+				this.input.value = (finalText + interim).trim();
+			};
+			rec.onerror = (e) => {
+				failed = true;
+				this.voiceError(e.error);
+			};
+			rec.onend = () => {
+				this.rec = null;
+				this.micBtn.classList.remove("on");
+				this.micBtn.setAttribute("aria-pressed", "false");
+				if (this.state === "listening") this.idleState();
+				const heard = (finalText || this.input.value).trim();
+				this.input.value = "";
+				if (heard) this.heard(heard);
+				else if (!failed)
+					this.addMsg(
+						"nila",
+						"I didn't catch that. Hold the microphone button and try again."
+					);
+			};
+			this.rec = rec;
+			this.micBtn.classList.add("on");
+			this.micBtn.setAttribute("aria-pressed", "true");
+			this.setState("listening");
+			this.voiceHint();
+			try {
+				rec.start();
+			} catch (e) {
+				this.rec = null;
+				this.micBtn.classList.remove("on");
+				this.idleState();
+			}
+		}
+		stopListening() {
+			if (!this.rec) return;
+			try {
+				this.rec.stop();
+			} catch (e) {
+				/* it had already stopped */
+			}
+		}
+		voiceError(code) {
+			const say = {
+				"not-allowed":
+					"Microphone access was blocked. Allow it in your browser's site settings and try again.",
+				"service-not-allowed": "This browser does not allow speech recognition here.",
+				"audio-capture": "I couldn't find a microphone.",
+				"no-speech": "I didn't hear anything. Hold the microphone button while you speak.",
+				network: "Speech recognition needs a network connection in this browser.",
+			};
+			this.addMsg(
+				"nila",
+				say[code] || "Speech recognition stopped unexpectedly. You can still type."
+			);
+		}
+		/* A spoken request. While a draft waits for confirmation, "yes" and "no" answer it. */
+		heard(text) {
+			const p = this.pending;
+			if (p) {
+				if (
+					/^\s*(yes|yeah|yep|confirm|confirmed|stage it|go ahead|do it|ok|okay|sure)\b/i.test(
+						text
+					)
+				)
+					return p.confirm();
+				if (/^\s*(no|nope|cancel|stop|never\s?mind|don'?t)\b/i.test(text))
+					return p.cancel();
+				p.cancel(true);
+			}
+			this.ask(text, { voice: true });
+		}
+		/* A young, natural-sounding female voice if the browser has one. Voices differ by device, so this is a ranking, not a promise. */
+		pickVoice() {
+			if (!("speechSynthesis" in window)) return null;
+			const voices = speechSynthesis.getVoices() || [];
+			if (!voices.length) return null;
+			const wanted = (this.voiceCfg.name || "").toLowerCase();
+			if (wanted) {
+				const hit = voices.find((v) => v.name.toLowerCase().includes(wanted));
+				if (hit) return hit;
+			}
+			const base = (this.voiceCfg.lang || "en").slice(0, 2).toLowerCase();
+			const female = [
+				"aria",
+				"jenny",
+				"sonia",
+				"neerja",
+				"heera",
+				"zira",
+				"samantha",
+				"ava",
+				"allison",
+				"susan",
+				"serena",
+				"karen",
+				"moira",
+				"tessa",
+				"veena",
+				"natasha",
+				"libby",
+				"emma",
+				"olivia",
+				"hazel",
+				"female",
+			];
+			const male =
+				/\b(david|mark|james|george|daniel|alex|fred|ravi|hemant|rishi|guy|ryan|brian|thomas|male)\b/;
+			const score = (v) => {
+				const n = v.name.toLowerCase();
+				const lang = v.lang.toLowerCase().replace("_", "-");
+				if (!lang.startsWith(base)) return -1;
+				let sc = 20;
+				if (lang === (this.voiceCfg.lang || "").toLowerCase()) sc += 4;
+				const i = female.findIndex((f) => n.includes(f));
+				if (i >= 0) sc += 30 - i;
+				if (male.test(n)) sc -= 40;
+				if (/natural|neural|online/.test(n)) sc += 12;
+				if (/espeak|compact/.test(n)) sc -= 10;
+				return sc;
+			};
+			const ranked = voices
+				.map((v) => [score(v), v])
+				.filter((x) => x[0] >= 0)
+				.sort((a, b) => b[0] - a[0]);
+			return ranked.length ? ranked[0][1] : null;
+		}
+		/* Browsers load voices late, so wait briefly for them before deciding there are none. */
+		voicesReady() {
+			return new Promise((resolve) => {
+				const have = () => speechSynthesis.getVoices() || [];
+				if (have().length) return resolve(have());
+				const finish = () => {
+					speechSynthesis.removeEventListener("voiceschanged", finish);
+					resolve(have());
+				};
+				speechSynthesis.addEventListener("voiceschanged", finish);
+				setTimeout(finish, 1500);
+			});
+		}
+		async speak(text) {
+			if (!this.voiceCfg.enabled || this.muted || !text || !("speechSynthesis" in window))
+				return;
+			const voices = await this.voicesReady();
+			if (!voices.length) {
+				// Say so once instead of staying silent: this is a browser or device limit, not something Nila can fix.
+				if (!this.warnedNoVoice) {
+					this.warnedNoVoice = true;
+					this.addMsg(
+						"nila",
+						"I can't speak aloud here: this browser has no speech voices installed. You can still read my answers and use the microphone. On Linux, installing speech-dispatcher with espeak-ng may add voices; Chrome on Windows or macOS usually has them."
+					);
+				}
+				return;
+			}
+			speechSynthesis.cancel();
+			const u = new SpeechSynthesisUtterance(
+				String(text).replace(/\s+/g, " ").slice(0, 300)
+			);
+			const v = this.pickVoice();
+			if (v) {
+				u.voice = v;
+				u.lang = v.lang;
+			} else u.lang = this.voiceCfg.lang;
+			u.pitch = 1.12; // a little higher and quicker reads as a young woman
+			u.rate = 1.04;
+			u.onstart = () => {
+				this.speaking = true;
+				if (this.state !== "listening" && this.state !== "thinking")
+					this.setState("speaking");
+			};
+			const done = () => {
+				this.speaking = false;
+				if (this.state === "speaking") this.idleState();
+			};
+			u.onend = done;
+			u.onerror = (e) => {
+				done();
+				const code = e && e.error;
+				if (
+					code &&
+					code !== "canceled" &&
+					code !== "interrupted" &&
+					!this.warnedSpeakError
+				) {
+					this.warnedSpeakError = true;
+					this.addMsg(
+						"nila",
+						"I couldn't speak that aloud (" +
+							code +
+							"). Your browser may be blocking sound until you click the page, or its voice is unavailable."
+					);
+				}
+			};
+			speechSynthesis.speak(u);
+		}
+
+		/* The read-back: what would be staged, in words, with Confirm and Cancel. Staging is never applying. */
+		confirmCard(c) {
+			const d = document.createElement("div");
+			d.className = "fc pc";
+			const t = document.createElement("div");
+			t.className = "t";
+			t.textContent = "Please confirm";
+			const s = document.createElement("div");
+			s.className = "s";
+			s.textContent = c.text;
+			const b = document.createElement("div");
+			b.className = "btns";
+			const go = document.createElement("button");
+			go.type = "button";
+			go.className = "go";
+			go.textContent = "Confirm";
+			const no = document.createElement("button");
+			no.type = "button";
+			no.textContent = "Cancel";
+			const clear = () => {
+				if (this.pending && this.pending.name === c.name) this.pending = null;
+				clearTimeout(timer);
+			};
+			const finish = (msg, isErr) => {
+				clear();
+				b.remove();
+				const r = document.createElement("div");
+				r.className = "s" + (isErr ? " err" : "");
+				r.textContent = msg;
+				d.appendChild(r);
+			};
+			const timer = setTimeout(
+				() => finish("That confirmation expired. Ask me again."),
+				(c.expires_in || 120) * 1000
+			);
+			go.addEventListener("click", async () => {
+				go.disabled = no.disabled = true;
+				try {
+					const r = (await this.call("confirm_voice", { name: c.name })).message;
+					finish("Staged.");
+					if (r.proposal_card) d.appendChild(this.proposalCard(r.proposal_card));
+					this.speak(
+						r.proposal_card && r.proposal_card.shadow
+							? "Done. I've noted it as a suggestion for you."
+							: "Done. The draft is ready for you to review and apply."
+					);
+				} catch (e) {
+					finish(this.errText(e), true);
+				}
+			});
+			no.addEventListener("click", async (ev) => {
+				const quiet = ev && ev.quiet;
+				go.disabled = no.disabled = true;
+				try {
+					await this.call("cancel_voice", { name: c.name });
+					finish("Cancelled. Nothing was staged.");
+					if (!quiet) this.speak("Okay, cancelled.");
+				} catch (e) {
+					finish(this.errText(e), true);
+				}
+			});
+			this.pending = {
+				name: c.name,
+				confirm: () => go.click(),
+				cancel: (quiet) => no.dispatchEvent(Object.assign(new Event("click"), { quiet })),
+			};
+			b.append(go, no);
+			d.append(t, s, b);
+			return d;
 		}
 
 		/* ---------- findings ---------- */
@@ -856,7 +1214,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			return d;
 		}
 
-		async ask(text) {
+		async ask(text, opts = {}) {
 			if (this.busy) return;
 			this.busy = true;
 			this.addMsg("me", text);
@@ -864,13 +1222,20 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.setState("thinking");
 			let sad = false;
 			try {
-				const r = (await this.call("ask", { text })).message || {};
+				const r =
+					(await this.call("ask", { text, voice: opts.voice ? 1 : 0 })).message || {};
 				sad = r.status === "Refused" || r.status === "Error";
-				const nodes = this.rowCards(r.rows || [], r.receipt && r.receipt.source);
-				if (r.proposal_card) nodes.push(this.proposalCard(r.proposal_card));
-				const ev = this.evidence(r);
-				if (ev) nodes.push(ev);
-				this.addMsg("nila", r.text || "I have nothing to add.", nodes);
+				if (r.status === "Confirm" && r.confirmation) {
+					this.addMsg("nila", r.confirmation.text, [this.confirmCard(r.confirmation)]);
+					this.speak(r.confirmation.text);
+				} else {
+					const nodes = this.rowCards(r.rows || [], r.receipt && r.receipt.source);
+					if (r.proposal_card) nodes.push(this.proposalCard(r.proposal_card));
+					const ev = this.evidence(r);
+					if (ev) nodes.push(ev);
+					this.addMsg("nila", r.text || "I have nothing to add.", nodes);
+					this.speak(r.text);
+				}
 			} catch (e) {
 				sad = true;
 				this.addMsg("nila", this.errText(e));
@@ -878,7 +1243,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				this.busy = false;
 				if (sad) this.showSad();
 				else this.idleState();
-				this.input.focus();
+				if (!opts.voice) this.input.focus();
 			}
 		}
 	}

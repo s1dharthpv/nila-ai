@@ -10,7 +10,14 @@ def daily():
 	run_checks()
 	score_shadow()
 	expire_proposals()
+	expire_voice_confirmations()
 	purge_logs()
+
+
+def expire_voice_confirmations():
+	from nila_ai import voice
+
+	voice.expire_old()
 
 
 def expire_proposals():
@@ -24,6 +31,8 @@ def purge_logs():
 	days = settings.get("log_retention_days")
 	table = frappe.qb.DocType("Nila Log")
 	frappe.qb.from_(table).delete().where(table.creation < add_days(nowdate(), -days)).run()
+	spoken = frappe.qb.DocType("Nila Voice Confirmation")
+	frappe.qb.from_(spoken).delete().where(spoken.creation < add_days(nowdate(), -days)).run()
 	calls = frappe.qb.DocType("Nila Model Call")
 	frappe.qb.from_(calls).delete().where(calls.creation < add_days(nowdate(), -days)).run()
 

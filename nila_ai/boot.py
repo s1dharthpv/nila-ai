@@ -2,6 +2,7 @@
 
 import frappe
 
+from nila_ai import settings
 from nila_ai.brain import gate
 
 # One suggestion per tool, shown only when the user's policy includes that tool.
@@ -27,4 +28,10 @@ def extend_bootinfo(bootinfo):
 	if policy is None:
 		return
 	chips = [text for key, text in SUGGESTIONS.items() if key in policy.tools][:4]
-	bootinfo.nila = {"enabled": True, "voice": bool(policy.voice), "chips": chips}
+	bootinfo.nila = {
+		"enabled": True,
+		"voice": bool(policy.voice),
+		"voice_language": settings.get_text("voice_language"),
+		"voice_name": settings.get_text("voice_name"),
+		"chips": chips,
+	}

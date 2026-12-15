@@ -15,7 +15,7 @@ BLOCKED_INTENT = re.compile(
 )
 BLOCKED_MESSAGE = (
 	"Nila cannot delete, cancel, approve, reject, submit or pay anything. "
-	"It only reads data and stages drafts for you to apply. Please do this one yourself in the document."
+	"She only reads data and stages drafts for you to apply. Please do this one yourself in the document."
 )
 
 

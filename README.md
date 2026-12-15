@@ -5,8 +5,9 @@ An assistant for ERPNext that is governed by your own rules. Each role gets only
 ## What it does
 
 - **Role policy and audit.** Nobody can use Nila until a System Manager enables their role and lists the tools it may use. Everything is logged.
-- **Staged writes.** Nila never writes business data. It stages a draft (for example a quotation, or an invoice from a delivered order) and the person who asked presses Apply. The draft is created with that person's own permissions and is never submitted for them.
+- **Staged writes.** Nila never writes business data. She stages a draft (for example a quotation, or an invoice from a delivered order) and the person who asked presses Apply. The draft is created with that person's own permissions and is never submitted for them.
 - **Shadow mode.** A draft tool starts as a suggestion only: the person cannot apply it, and Nila later checks whether it matched what they actually did. The **Nila Shadow Accuracy** report shows, per tool, how many suggestions were exact, partial or unused. When a tool has enough exact results, an administrator can switch it to one-click apply for a role.
+- **Voice.** Hold the microphone button and talk. Her speech comes from your browser's own recognition (English), and she answers aloud in a young-sounding female voice if your device has one. A spoken request for a draft is read back to you, with names and amounts, and only stages if you say confirm. Voice can never apply a draft. An administrator switches voice on per role.
 - **Findings.** A daily set of read-only checks looks for things that look wrong (delivered but not billed, overdue invoices, credit limit breaches, unallocated payments, negative stock, drafts left behind, late deliveries). A finding closes by itself once the condition is gone. People only see findings for records they are allowed to read.
 - **Receipts.** Each answer has an Evidence drawer: the tool, its arguments, the source, the filters, the records, and whether a model was used.
 - **Your choice of model, or none.** Common questions are answered straight from the database with no model. For the rest you can connect any OpenAI-compatible endpoint, Claude, or a model running on your own network. You can withhold chosen fields from the model per role, and a flight recorder shows exactly what was sent.
@@ -52,7 +53,7 @@ bench build --apps nila_ai
 - The flight recorder keeps request bodies up to 60,000 characters.
 - Credit limit checks use the limit set on the Customer only.
 - The prompt-injection controls are tested against a model that always obeys injected text, which shows they do not rely on the model resisting. How particular models behave is not measured.
-- Voice, shadow mode and chat-app adapters are not part of this version.
+- Voice is English only, and the voice you hear depends on the device: browsers only offer the voices installed on it. Chat-app adapters are not part of this version.
 
 ## Support and privacy
 

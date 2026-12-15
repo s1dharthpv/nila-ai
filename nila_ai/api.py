@@ -8,8 +8,8 @@ from nila_ai.findings import engine
 
 
 @frappe.whitelist(methods=["POST"])
-def ask(text: str) -> dict:
-	out = runtime.handle(text)
+def ask(text: str, voice: int = 0) -> dict:
+	out = runtime.handle(text, voice=bool(int(voice)))
 	if out.get("proposal"):
 		out["proposal_card"] = _proposal_card(out["proposal"])
 	return out
@@ -143,3 +143,22 @@ def score_shadow_now() -> dict:
 	from nila_ai import shadow
 
 	return shadow.score_pending()
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_voice(name: str) -> dict:
+	"""Stage the draft that was read back. The same person only. Staging never applies anything."""
+	_require_nila()
+	from nila_ai import voice
+
+	out = voice.confirm(name)
+	out["proposal_card"] = _proposal_card(out["proposal"])
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_voice(name: str) -> dict:
+	_require_nila()
+	from nila_ai import voice
+
+	return voice.cancel(name)

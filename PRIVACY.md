@@ -30,11 +30,20 @@ What the provider does with that data is governed by the provider's own terms. C
 
 Logs and flight recordings are deleted automatically after the log retention period in Nila Settings (90 days by default). Deleting a record in Desk removes it from your site.
 
+## Voice
+
+Voice is off until an administrator switches it on for a role.
+
+- Speech recognition is done by the person's browser, not by Nila. In some browsers, such as Chrome and Edge, the browser sends the audio to its maker's speech service. Check your browser's terms. Nila only ever receives the text.
+- The text of what was said is kept in the Nila Log like any typed question, marked as spoken.
+- Spoken replies use the browser's own speech synthesis. Some browser voices are online voices, which send the spoken text to the voice's provider; others run entirely on the device.
+- A spoken request for a draft is read back to the person and only staged after they confirm. A short-lived record of what was read back is kept in Nila Voice Confirmation and deleted with the other logs.
+
 ## What Nila does not do
 
-- It does not store audio. This version has no voice input.
-- It does not send data to anyone other than the configured provider.
-- It does not use your data to train anything. It has no models of its own.
+- Nila does not receive or store audio.
+- She does not send data to anyone other than the configured provider.
+- She does not use your data to train anything, and she has no models of her own.
 
 ## Your responsibilities as the site owner
 

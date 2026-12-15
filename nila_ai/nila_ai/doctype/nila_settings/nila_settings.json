@@ -19,7 +19,10 @@
   "drafts_enabled",
   "checks_enabled",
   "max_tokens_per_request",
-  "monthly_cost_cap"
+  "monthly_cost_cap",
+  "voice_section",
+  "voice_language",
+  "voice_name"
  ],
  "fields": [
   {
@@ -110,6 +113,24 @@
    "fieldname": "monthly_cost_cap",
    "fieldtype": "Float",
    "label": "Monthly model cost cap"
+  },
+  {
+   "fieldname": "voice_section",
+   "fieldtype": "Section Break",
+   "label": "Voice"
+  },
+  {
+   "default": "en-IN",
+   "description": "BCP 47 tag the browser uses to recognise speech, for example en-IN, en-US or en-GB. English only in this version.",
+   "fieldname": "voice_language",
+   "fieldtype": "Data",
+   "label": "Speech language"
+  },
+  {
+   "description": "Optional. Part of the name of a voice installed in the person's browser, for example Aria, Jenny, Neerja or Samantha. Nila prefers a young-sounding female voice when this is empty or not found.",
+   "fieldname": "voice_name",
+   "fieldtype": "Data",
+   "label": "Preferred voice name"
   }
  ],
  "grid_page_length": 50,
@@ -117,7 +138,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 17:16:55.152688",
+ "modified": "2026-12-15 17:39:14.420576",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",
