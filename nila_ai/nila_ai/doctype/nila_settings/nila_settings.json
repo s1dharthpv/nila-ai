@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "creation": "2026-12-11 16:25:27.694099",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "max_tool_steps",
+  "default_daily_cap",
+  "proposal_ttl_hours",
+  "log_retention_days",
+  "fast_path_enabled",
+  "llm_enabled",
+  "monthly_token_cap"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "description": "Master switch. When off, every request is refused.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable Nila AI"
+  },
+  {
+   "default": "5",
+   "fieldname": "max_tool_steps",
+   "fieldtype": "Int",
+   "label": "Max tool steps per request"
+  },
+  {
+   "default": "200",
+   "fieldname": "default_daily_cap",
+   "fieldtype": "Int",
+   "label": "Default daily request cap per user"
+  },
+  {
+   "default": "72",
+   "fieldname": "proposal_ttl_hours",
+   "fieldtype": "Int",
+   "label": "Proposal expiry (hours)"
+  },
+  {
+   "default": "90",
+   "fieldname": "log_retention_days",
+   "fieldtype": "Int",
+   "label": "Log retention (days)"
+  },
+  {
+   "default": "1",
+   "fieldname": "fast_path_enabled",
+   "fieldtype": "Check",
+   "label": "Use the fast path (no model call)"
+  },
+  {
+   "default": "1",
+   "fieldname": "llm_enabled",
+   "fieldtype": "Check",
+   "label": "Use a model when the fast path has no answer"
+  },
+  {
+   "default": "0",
+   "fieldname": "monthly_token_cap",
+   "fieldtype": "Int",
+   "label": "Monthly token cap (0 = no cap)"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-11 16:41:15.299166",
+ "modified_by": "Administrator",
+ "module": "Nila AI",
+ "name": "Nila Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

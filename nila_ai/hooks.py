@@ -279,3 +279,12 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# Nila AI hooks
+# ------------------------------
+required_apps = []
+
+after_install = "nila_ai.install.after_install"
+after_migrate = ["nila_ai.install.after_migrate"]
+
+scheduler_events = {"daily": ["nila_ai.tasks.daily"]}

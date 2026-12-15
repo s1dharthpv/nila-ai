@@ -1,0 +1,108 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:role",
+ "creation": "2026-12-11 16:25:29.261347",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "role",
+  "enabled",
+  "mode",
+  "voice_enabled",
+  "daily_cap",
+  "tools",
+  "provider",
+  "allowed_locality"
+ ],
+ "fields": [
+  {
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Role",
+   "options": "Role",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "Read",
+   "description": "Read: answers only. Draft: may also stage proposals that a person applies.",
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Mode",
+   "options": "Read\nDraft"
+  },
+  {
+   "default": "0",
+   "fieldname": "voice_enabled",
+   "fieldtype": "Check",
+   "label": "Voice allowed"
+  },
+  {
+   "default": "0",
+   "fieldname": "daily_cap",
+   "fieldtype": "Int",
+   "label": "Daily request cap (0 uses the default)"
+  },
+  {
+   "fieldname": "tools",
+   "fieldtype": "Table",
+   "label": "Allowed tools",
+   "options": "Nila Policy Tool"
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Link",
+   "label": "Preferred provider",
+   "options": "Nila Provider"
+  },
+  {
+   "default": "Any",
+   "description": "Local only keeps this role's questions on models running on your own network.",
+   "fieldname": "allowed_locality",
+   "fieldtype": "Select",
+   "label": "Allowed model locality",
+   "options": "Any\nLocal only"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-11 16:41:15.432138",
+ "modified_by": "Administrator",
+ "module": "Nila AI",
+ "name": "Nila Role Policy",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

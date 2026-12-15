@@ -1,0 +1,134 @@
+"""One request through Nila: gate, route, run the tool as the asking user, log it."""
+
+import time
+
+import frappe
+from frappe import _
+from frappe.utils import cstr
+
+from nila_ai import settings
+from nila_ai.brain import fastpath, gate
+from nila_ai.llm import chain
+from nila_ai.llm import loop as model_loop
+from nila_ai.tools import NilaError, get_tool, validate_args
+
+NO_MATCH = (
+	"I can't answer that yet. Try asking for your to-dos, overdue invoices, stock, open orders or quotations."
+)
+
+
+def write_log(user, text, route, status, tool=None, reason="", started=None, usage=None):
+	"""Append one audit row. A logging failure never breaks the request."""
+	try:
+		frappe.get_doc(
+			{
+				"doctype": "Nila Log",
+				"user": user,
+				"route": route,
+				"status": status,
+				"tool": tool or "",
+				"reason": cstr(reason)[:140],
+				"input_text": cstr(text)[:500],
+				"latency_ms": int((time.monotonic() - started) * 1000) if started else 0,
+				"provider": (usage or {}).get("provider", ""),
+				"model": (usage or {}).get("model", ""),
+				"tokens_in": (usage or {}).get("tokens_in", 0),
+				"tokens_out": (usage or {}).get("tokens_out", 0),
+				"cost": (usage or {}).get("cost", 0),
+			}
+		).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(title="Nila log write failed")
+
+
+def _reply(route, status, text, **extra):
+	return {"route": route, "status": status, "text": text, "rows": [], "receipt": None, **extra}
+
+
+def _model_route(user, text, policy, started):
+	out = model_loop.run(text, policy)
+	write_log(
+		user,
+		text,
+		"LLM",
+		out["status"],
+		tool=out["tool"],
+		reason=out["reason"],
+		started=started,
+		usage=out["usage"],
+	)
+	return _reply(
+		"LLM",
+		out["status"],
+		out["text"],
+		tool=out["tool"],
+		rows=out["rows"],
+		proposal=out["proposal"],
+		receipt=out["receipt"],
+	)
+
+
+def handle(text: str) -> dict:
+	started = time.monotonic()
+	user = frappe.session.user
+	text = cstr(text).strip()[:500]
+
+	policy, reason = gate.resolve_policy(user)
+	if policy is None:
+		write_log(user, text, "Refused", "Refused", reason=reason, started=started)
+		return _reply("Refused", "Refused", reason)
+	if not text:
+		return _reply("No match", "OK", "Ask me something, for example: what needs me today?")
+	if not gate.within_cap(policy):
+		write_log(user, text, "Refused", "Refused", reason="daily cap", started=started)
+		return _reply("Refused", "Refused", _("You have reached today's request limit for Nila AI."))
+	if gate.blocked_intent(text):
+		write_log(user, text, "Refused", "Refused", reason="write intent", started=started)
+		return _reply("Refused", "Refused", gate.BLOCKED_MESSAGE)
+
+	found = fastpath.route(text) if settings.get("fast_path_enabled") else None
+	if found is None:
+		if settings.get("llm_enabled") and chain.has_provider(policy.locality):
+			return _model_route(user, text, policy, started)
+		write_log(user, text, "No match", "OK", started=started)
+		return _reply("No match", "OK", NO_MATCH)
+	if found.clarify:
+		write_log(user, text, "Fast", "OK", reason="clarify", started=started)
+		return _reply("Fast", "OK", found.clarify)
+	if found.tool not in policy.tools:
+		write_log(
+			user, text, "Refused", "Refused", tool=found.tool, reason="tool not in policy", started=started
+		)
+		return _reply("Refused", "Refused", _("Your role is not allowed to use that tool."), tool=found.tool)
+
+	tool = get_tool(found.tool)
+	try:
+		args = validate_args(tool, found.args)
+		out = tool.handler(args)
+	except NilaError as e:
+		write_log(user, text, "Fast", "Error", tool=found.tool, reason=str(e), started=started)
+		return _reply("Fast", "Error", cstr(e), tool=found.tool)
+	except frappe.PermissionError:
+		write_log(user, text, "Fast", "Refused", tool=found.tool, reason="permission", started=started)
+		return _reply("Fast", "Refused", _("You do not have permission to see that data."), tool=found.tool)
+	except Exception:
+		frappe.log_error(title="Nila tool failed")
+		write_log(user, text, "Fast", "Error", tool=found.tool, reason="unexpected error", started=started)
+		return _reply("Fast", "Error", _("Something went wrong. It has been logged."), tool=found.tool)
+
+	write_log(user, text, "Fast", "OK", tool=found.tool, started=started)
+	return _reply(
+		"Fast",
+		"OK",
+		out["text"],
+		tool=found.tool,
+		rows=out.get("rows", []),
+		proposal=out.get("proposal"),
+		receipt={
+			"tool": found.tool,
+			"args": args,
+			"source": out.get("source"),
+			"filters": out.get("filters"),
+			"row_count": out.get("count"),
+		},
+	)
