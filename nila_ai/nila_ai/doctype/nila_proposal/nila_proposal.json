@@ -19,7 +19,13 @@
   "payload_hash",
   "applied_doctype",
   "applied_name",
-  "applied_on"
+  "applied_on",
+  "shadow_section",
+  "shadow",
+  "shadow_outcome",
+  "matched_doctype",
+  "matched_name",
+  "shadow_scored_on"
  ],
  "fields": [
   {
@@ -104,13 +110,55 @@
    "fieldtype": "Datetime",
    "label": "Applied on",
    "read_only": 1
+  },
+  {
+   "fieldname": "shadow_section",
+   "fieldtype": "Section Break",
+   "label": "Shadow mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "shadow",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Shadow suggestion",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shadow_outcome",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Shadow outcome",
+   "options": "\nPending\nExact\nPartial\nNot used",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matched_doctype",
+   "fieldtype": "Link",
+   "label": "Matched record type",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matched_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Matched record",
+   "options": "matched_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shadow_scored_on",
+   "fieldtype": "Datetime",
+   "label": "Scored on",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 14:37:31.877676",
+ "modified": "2026-12-15 17:31:34.667211",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Proposal",

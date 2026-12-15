@@ -7,7 +7,8 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "tool"
+  "tool",
+  "apply_mode"
  ],
  "fields": [
   {
@@ -17,6 +18,15 @@
    "label": "Tool",
    "options": "Nila Tool",
    "reqd": 1
+  },
+  {
+   "default": "Shadow",
+   "description": "Only matters for draft tools. Shadow: Nila suggests the draft but the person cannot apply it; Nila checks later whether it matched what they did. One-click: the person can apply the draft.",
+   "fieldname": "apply_mode",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Apply mode",
+   "options": "Shadow\nOne-click"
   }
  ],
  "grid_page_length": 50,
@@ -24,7 +34,7 @@
  "istable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-11 16:25:29.090782",
+ "modified": "2026-12-15 17:31:33.423975",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Policy Tool",

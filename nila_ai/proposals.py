@@ -62,9 +62,13 @@ def check_payload(payload: dict) -> None:
 
 def create_proposal(tool_key: str, payload: dict, summary: str) -> str:
 	"""Stage a create or a mapped draft. Called only from a draft tool that already passed the gate."""
+	from nila_ai.brain import gate
+
 	check_payload(payload)
 	is_map = "mapper" in payload
 	ttl = settings.get("proposal_ttl_hours")
+	policy, _reason = gate.resolve_policy(frappe.session.user)
+	shadow = bool(policy and policy.apply_modes.get(tool_key, "Shadow") == "Shadow")
 	doc = frappe.get_doc(
 		{
 			"doctype": "Nila Proposal",
@@ -77,6 +81,8 @@ def create_proposal(tool_key: str, payload: dict, summary: str) -> str:
 			"expires_on": add_to_date(now_datetime(), hours=ttl),
 			"payload": payload,
 			"payload_hash": digest(payload),
+			"shadow": 1 if shadow else 0,
+			"shadow_outcome": "Pending" if shadow else "",
 		}
 	)
 	doc.insert(ignore_permissions=True)  # staging only: nothing business-related is written here
@@ -107,6 +113,12 @@ def apply(name: str) -> dict:
 	policy, reason = gate.resolve_policy(user)
 	if policy is None or doc.tool not in policy.tools:
 		raise frappe.PermissionError(reason or _("Your role no longer allows this action."))
+	if policy.apply_modes.get(doc.tool, "Shadow") == "Shadow":
+		raise frappe.PermissionError(
+			_(
+				"Apply is switched off for this tool. Nila only suggests it until an administrator turns on one-click apply."
+			)
+		)
 	if "mapper" in payload:
 		target = build_mapped(payload)
 	else:

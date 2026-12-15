@@ -805,6 +805,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			const s = document.createElement("div");
 			s.className = "s";
 			s.textContent = "Staged only. Nothing is saved until you press Apply.";
+			if (p.shadow) {
+				// Shadow mode: a suggestion to act on yourself. There is nothing to apply, and Nila checks later whether it matched.
+				s.textContent =
+					"Suggestion only. Apply is off for this tool until an administrator turns it on. Nila will check later whether this matched what you did.";
+				d.append(t, s);
+				return d;
+			}
 			const b = document.createElement("div");
 			b.className = "btns";
 			const go = document.createElement("button");

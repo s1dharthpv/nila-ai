@@ -8,6 +8,7 @@ from nila_ai import settings
 
 def daily():
 	run_checks()
+	score_shadow()
 	expire_proposals()
 	purge_logs()
 
@@ -37,3 +38,13 @@ def run_checks():
 			notify.nudge_users()
 	except Exception:
 		frappe.log_error(title="Nila checks run failed")
+
+
+def score_shadow():
+	"""Scoring reads the site's own records only; a failure here must not stop the housekeeping after it."""
+	from nila_ai import shadow
+
+	try:
+		shadow.score_pending()
+	except Exception:
+		frappe.log_error(title="Nila shadow scoring failed")

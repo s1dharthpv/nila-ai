@@ -6,6 +6,7 @@ An assistant for ERPNext that is governed by your own rules. Each role gets only
 
 - **Role policy and audit.** Nobody can use Nila until a System Manager enables their role and lists the tools it may use. Everything is logged.
 - **Staged writes.** Nila never writes business data. It stages a draft (for example a quotation, or an invoice from a delivered order) and the person who asked presses Apply. The draft is created with that person's own permissions and is never submitted for them.
+- **Shadow mode.** A draft tool starts as a suggestion only: the person cannot apply it, and Nila later checks whether it matched what they actually did. The **Nila Shadow Accuracy** report shows, per tool, how many suggestions were exact, partial or unused. When a tool has enough exact results, an administrator can switch it to one-click apply for a role.
 - **Findings.** A daily set of read-only checks looks for things that look wrong (delivered but not billed, overdue invoices, credit limit breaches, unallocated payments, negative stock, drafts left behind, late deliveries). A finding closes by itself once the condition is gone. People only see findings for records they are allowed to read.
 - **Receipts.** Each answer has an Evidence drawer: the tool, its arguments, the source, the filters, the records, and whether a model was used.
 - **Your choice of model, or none.** Common questions are answered straight from the database with no model. For the rest you can connect any OpenAI-compatible endpoint, Claude, or a model running on your own network. You can withhold chosen fields from the model per role, and a flight recorder shows exactly what was sent.
@@ -28,7 +29,7 @@ bench build --apps nila_ai
 ## Set up
 
 1. Open **Nila Settings** and tick **Enabled**. It is off by default.
-2. Create a **Nila Role Policy** per role: choose the tools and whether the role may stage drafts. Saving shows a warning when a role cannot read or create what a tool needs.
+2. Create a **Nila Role Policy** per role: choose the tools, whether the role may stage drafts, and for each draft tool its apply mode (Shadow by default, One-click when you are ready). Saving shows a warning when a role cannot read or create what a tool needs.
 3. Optional: add a **Nila Provider** if you want a model to handle questions the fast path cannot place. There is no default provider and no default key. Run the provider self-test before enabling it.
 4. Optional: in a role policy, list fields that must never be sent to a model.
 5. The checks run daily. A System Manager can also press **Run all checks now** on the Nila Check list.
@@ -64,7 +65,7 @@ cd apps/nila_ai
 pre-commit install
 bench build --apps nila_ai      # after changing public/js
 # run each test module on its own
-for m in test_phase1 test_phase2 test_phase4 test_phase5 test_llm test_policy_lint test_orb; do
+for m in test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_llm test_policy_lint test_orb; do
   bench --site your.site run-tests --module nila_ai.tests.$m
 done
 ```

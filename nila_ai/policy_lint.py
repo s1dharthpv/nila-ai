@@ -16,7 +16,7 @@ def role_can(role: str, doctype: str, ptype: str) -> bool:
 	return bool(frappe.db.exists(table, {"parent": doctype, "role": role, "permlevel": 0, ptype: 1}))
 
 
-def lint(role: str, tool_keys, mode: str = "Read") -> list[str]:
+def lint(role: str, tool_keys, mode: str = "Read", apply_modes: dict | None = None) -> list[str]:
 	registry = all_tools()
 	warnings = []
 	for key in tool_keys:
@@ -37,4 +37,12 @@ def lint(role: str, tool_keys, mode: str = "Read") -> list[str]:
 				warnings.append(
 					f"{key}: {role} on its own cannot create {', '.join(no_create)}. Users need that from another role, or applying the draft is refused."
 				)
+	from nila_ai import shadow
+
+	for key, how in (apply_modes or {}).items():
+		tool = registry.get(key)
+		if tool and tool.risk == "Draft" and how == "One-click":
+			warning = shadow.readiness_warning(key)
+			if warning:
+				warnings.append(warning)
 	return warnings

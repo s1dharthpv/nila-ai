@@ -27,6 +27,9 @@ class Policy:
 	daily_cap: int = 0
 	locality: str = "Any"  # "Local only" keeps this user's questions on models on your own network
 	provider: str = ""  # preferred Nila Provider, optional
+	apply_modes: dict = field(
+		default_factory=dict
+	)  # draft tool -> "Shadow" or "One-click"; Shadow wins across roles
 	redactions: dict = field(
 		default_factory=dict
 	)  # record type ("*" = any) -> field names never sent to a model
@@ -64,6 +67,10 @@ def resolve_policy(user: str):
 			if tool.risk == DRAFT and (doc.mode != "Draft" or not drafts_on):
 				continue  # the drafts kill switch hides every draft tool
 			policy.tools.add(row.tool)
+			if tool.risk == DRAFT:
+				# Shadow is the default and the most restrictive choice, so it wins if a person holds several roles.
+				if policy.apply_modes.get(row.tool) != "Shadow":
+					policy.apply_modes[row.tool] = row.get("apply_mode") or "Shadow"
 	policy.daily_cap = max(caps) if caps else settings.get("default_daily_cap")
 	if not policy.tools:
 		return None, "Your role has no tools assigned yet."

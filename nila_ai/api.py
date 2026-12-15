@@ -20,7 +20,7 @@ def _proposal_card(name: str):
 	return frappe.db.get_value(
 		"Nila Proposal",
 		{"name": name, "asked_by": frappe.session.user, "status": "Pending"},
-		["name", "summary", "target_doctype", "expires_on"],
+		["name", "summary", "target_doctype", "expires_on", "shadow"],
 		as_dict=True,
 	)
 
@@ -111,7 +111,7 @@ def lint_policy(name: str) -> list:
 	doc = frappe.get_doc("Nila Role Policy", name)
 	from nila_ai.policy_lint import lint
 
-	return lint(doc.role, [r.tool for r in doc.tools], doc.mode)
+	return lint(doc.role, [r.tool for r in doc.tools], doc.mode, {r.tool: r.apply_mode for r in doc.tools})
 
 
 @frappe.whitelist(methods=["POST"])
@@ -126,3 +126,20 @@ def emergency_stop() -> dict:
 		f"Emergency stop pressed by {frappe.session.user}: Nila, drafts and the model are switched off.",
 	)
 	return {"enabled": 0, "drafts_enabled": 0, "llm_enabled": 0}
+
+
+@frappe.whitelist()
+def shadow_report() -> list:
+	"""How each draft tool's shadow suggestions turned out. System Managers only."""
+	frappe.only_for("System Manager")
+	from nila_ai import shadow
+
+	return shadow.accuracy()
+
+
+@frappe.whitelist(methods=["POST"])
+def score_shadow_now() -> dict:
+	frappe.only_for("System Manager")
+	from nila_ai import shadow
+
+	return shadow.score_pending()

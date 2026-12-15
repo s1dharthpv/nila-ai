@@ -20,7 +20,9 @@ class NilaRolePolicy(Document):
 					_("{0} can stage drafts, so this policy must be in Draft mode.").format(row.tool)
 				)
 
-		warnings = lint(self.role, [r.tool for r in self.tools], self.mode)
+		warnings = lint(
+			self.role, [r.tool for r in self.tools], self.mode, {r.tool: r.apply_mode for r in self.tools}
+		)
 		if warnings:
 			frappe.msgprint(
 				_("Saved, but check these:") + "<br>" + "<br>".join(warnings),

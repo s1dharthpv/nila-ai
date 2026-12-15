@@ -32,7 +32,7 @@ def make_user(email, roles):
 	return email
 
 
-def make_policy(role, tools, mode="Read", cap=0, enabled=1, allowed_locality=None):
+def make_policy(role, tools, mode="Read", cap=0, enabled=1, allowed_locality=None, apply_mode="One-click"):
 	if frappe.db.exists("Nila Role Policy", role):
 		frappe.delete_doc("Nila Role Policy", role, force=True)
 	values = {
@@ -41,7 +41,7 @@ def make_policy(role, tools, mode="Read", cap=0, enabled=1, allowed_locality=Non
 		"enabled": enabled,
 		"mode": mode,
 		"daily_cap": cap,
-		"tools": [{"tool": t} for t in tools],
+		"tools": [{"tool": t, "apply_mode": apply_mode} for t in tools],
 	}
 	if allowed_locality:
 		values["allowed_locality"] = allowed_locality
