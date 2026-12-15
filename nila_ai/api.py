@@ -9,7 +9,17 @@ from nila_ai.findings import engine
 
 @frappe.whitelist(methods=["POST"])
 def ask(text: str) -> dict:
-	return runtime.handle(text)
+	out = runtime.handle(text)
+	if out.get("proposal"):
+		# What the desk needs to show an Apply / Reject card. Only the asker's own pending proposal is returned.
+		card = frappe.db.get_value(
+			"Nila Proposal",
+			{"name": out["proposal"], "asked_by": frappe.session.user, "status": "Pending"},
+			["name", "summary", "target_doctype", "expires_on"],
+			as_dict=True,
+		)
+		out["proposal_card"] = card
+	return out
 
 
 @frappe.whitelist()
