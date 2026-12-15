@@ -12,6 +12,7 @@ from nila_ai.tools.helpers import result
 	"My open to-dos",
 	"Open to-dos assigned to you.",
 	params={"limit": {"type": "integer", "min": 1, "max": 50}},
+	reads=("ToDo",),
 )
 def my_todos(arguments: dict) -> dict:
 	filters = [["allocated_to", "=", frappe.session.user], ["status", "=", "Open"]]

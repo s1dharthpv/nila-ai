@@ -17,6 +17,7 @@ LIMIT = {"type": "integer", "min": 1, "max": 50}
 	"Submitted sales orders still to deliver or bill, optionally for one customer.",
 	params={"customer": {"type": "string"}, "limit": LIMIT},
 	requires_app=APP,
+	reads=("Sales Order",),
 )
 def sales_orders_open(arguments: dict) -> dict:
 	filters = [["docstatus", "=", 1], ["status", "in", ["To Deliver and Bill", "To Bill", "To Deliver"]]]
@@ -50,6 +51,7 @@ def sales_orders_open(arguments: dict) -> dict:
 		"limit": LIMIT,
 	},
 	requires_app=APP,
+	reads=("Sales Invoice",),
 )
 def sales_invoices_unpaid(arguments: dict) -> dict:
 	days = arguments.get("min_days_overdue", 1)
@@ -83,6 +85,7 @@ def sales_invoices_unpaid(arguments: dict) -> dict:
 	params={"customer": {"type": "string"}},
 	required=("customer",),
 	requires_app=APP,
+	reads=("Sales Invoice", "Customer"),
 )
 def customer_outstanding(arguments: dict) -> dict:
 	customer = resolve("Customer", arguments["customer"], "customer_name")
@@ -109,6 +112,7 @@ def customer_outstanding(arguments: dict) -> dict:
 	params={"item": {"type": "string"}},
 	required=("item",),
 	requires_app=APP,
+	reads=("Bin",),
 )
 def stock_balance(arguments: dict) -> dict:
 	item = resolve("Item", arguments["item"], "item_name")
@@ -130,6 +134,7 @@ def stock_balance(arguments: dict) -> dict:
 		"limit": LIMIT,
 	},
 	requires_app=APP,
+	reads=("Quotation",),
 )
 def quotations_open(arguments: dict) -> dict:
 	filters = [["docstatus", "=", 1], ["status", "=", "Open"]]
@@ -153,6 +158,7 @@ def quotations_open(arguments: dict) -> dict:
 	"Work orders not started or in process.",
 	params={"limit": LIMIT},
 	requires_app=APP,
+	reads=("Work Order",),
 )
 def work_orders_open(arguments: dict) -> dict:
 	filters = [["docstatus", "=", 1], ["status", "in", ["Not Started", "In Process"]]]
@@ -172,6 +178,7 @@ def work_orders_open(arguments: dict) -> dict:
 	"Customer payments received but not allocated to any invoice.",
 	params={"limit": LIMIT},
 	requires_app=APP,
+	reads=("Payment Entry",),
 )
 def payment_entries_unallocated(arguments: dict) -> dict:
 	filters = [["docstatus", "=", 1], ["payment_type", "=", "Receive"], ["unallocated_amount", ">", 0]]
@@ -194,6 +201,7 @@ def payment_entries_unallocated(arguments: dict) -> dict:
 	"Purchase orders still to receive, optionally for one supplier.",
 	params={"supplier": {"type": "string"}, "limit": LIMIT},
 	requires_app=APP,
+	reads=("Purchase Order",),
 )
 def purchase_orders_pending(arguments: dict) -> dict:
 	filters = [["docstatus", "=", 1], ["status", "in", ["To Receive and Bill", "To Receive"]]]
@@ -216,6 +224,7 @@ def purchase_orders_pending(arguments: dict) -> dict:
 	params={"query": {"type": "string"}},
 	required=("query",),
 	requires_app=APP,
+	reads=("Item",),
 )
 def item_lookup(arguments: dict) -> dict:
 	like = f"%{arguments['query']}%"
@@ -241,6 +250,8 @@ def item_lookup(arguments: dict) -> dict:
 	},
 	required=("customer", "item", "qty"),
 	requires_app=APP,
+	reads=("Customer", "Item"),
+	creates=("Quotation",),
 )
 def draft_quotation(arguments: dict) -> dict:
 	if not frappe.has_permission("Quotation", "create"):
@@ -281,6 +292,8 @@ def draft_quotation(arguments: dict) -> dict:
 	params={"record": {"type": "string"}},
 	required=("record",),
 	requires_app=APP,
+	reads=("Sales Order",),
+	creates=("Sales Invoice",),
 )
 def fix_delivered_not_billed(arguments: dict) -> dict:
 	if not frappe.has_permission("Sales Invoice", "create"):

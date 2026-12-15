@@ -31,16 +31,31 @@ class Tool:
 	)  # name -> {"type": "string" | "integer", "enum": [...], "min": n, "max": n}
 	required: tuple = ()
 	requires_app: str | None = None
+	reads: tuple = ()  # doctypes the user must be able to read for this tool to return anything
+	creates: tuple = ()  # doctypes the user must be able to create for a draft to be applied
 
 
 _REGISTRY: dict[str, Tool] = {}
 
 
-def tool(key, title, description, risk=READ, params=None, required=(), requires_app=None):
+def tool(
+	key, title, description, risk=READ, params=None, required=(), requires_app=None, reads=(), creates=()
+):
 	"""Register a function as a tool."""
 
 	def register(fn):
-		_REGISTRY[key] = Tool(key, title, description, risk, fn, params or {}, tuple(required), requires_app)
+		_REGISTRY[key] = Tool(
+			key,
+			title,
+			description,
+			risk,
+			fn,
+			params or {},
+			tuple(required),
+			requires_app,
+			tuple(reads),
+			tuple(creates),
+		)
 		return fn
 
 	return register

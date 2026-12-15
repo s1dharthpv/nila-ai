@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from nila_ai.policy_lint import lint
+
 
 class NilaRolePolicy(Document):
 	def validate(self):
@@ -17,3 +19,11 @@ class NilaRolePolicy(Document):
 				frappe.throw(
 					_("{0} can stage drafts, so this policy must be in Draft mode.").format(row.tool)
 				)
+
+		warnings = lint(self.role, [r.tool for r in self.tools], self.mode)
+		if warnings:
+			frappe.msgprint(
+				_("Saved, but check these:") + "<br>" + "<br>".join(warnings),
+				indicator="orange",
+				title=_("Policy check"),
+			)

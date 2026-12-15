@@ -87,3 +87,13 @@ def run_checks_now() -> list:
 	"""System Managers only."""
 	frappe.only_for("System Manager")
 	return engine.run_all()
+
+
+@frappe.whitelist()
+def lint_policy(name: str) -> list:
+	"""Warnings for one role policy. System Managers only."""
+	frappe.only_for("System Manager")
+	doc = frappe.get_doc("Nila Role Policy", name)
+	from nila_ai.policy_lint import lint
+
+	return lint(doc.role, [r.tool for r in doc.tools], doc.mode)
