@@ -11,15 +11,18 @@ from nila_ai.findings import engine
 def ask(text: str) -> dict:
 	out = runtime.handle(text)
 	if out.get("proposal"):
-		# What the desk needs to show an Apply / Reject card. Only the asker's own pending proposal is returned.
-		card = frappe.db.get_value(
-			"Nila Proposal",
-			{"name": out["proposal"], "asked_by": frappe.session.user, "status": "Pending"},
-			["name", "summary", "target_doctype", "expires_on"],
-			as_dict=True,
-		)
-		out["proposal_card"] = card
+		out["proposal_card"] = _proposal_card(out["proposal"])
 	return out
+
+
+def _proposal_card(name: str):
+	"""What the desk needs to show an Apply / Reject card. Only the asker's own pending proposal is returned."""
+	return frappe.db.get_value(
+		"Nila Proposal",
+		{"name": name, "asked_by": frappe.session.user, "status": "Pending"},
+		["name", "summary", "target_doctype", "expires_on"],
+		as_dict=True,
+	)
 
 
 @frappe.whitelist()
@@ -89,7 +92,9 @@ def snooze_finding(name: str, days: int = 7) -> dict:
 @frappe.whitelist(methods=["POST"])
 def draft_finding_fix(name: str) -> dict:
 	_require_nila()
-	return engine.draft_fix(name)
+	out = engine.draft_fix(name)
+	out["proposal_card"] = _proposal_card(out["proposal"])
+	return out
 
 
 @frappe.whitelist(methods=["POST"])

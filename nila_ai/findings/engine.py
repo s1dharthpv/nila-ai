@@ -58,12 +58,14 @@ def run_one(check_key: str) -> dict:
 		},
 		update_modified=False,
 	)
+	fresh = 0
 	if status in ("OK", "Truncated"):
-		reconcile(check_key, cfg.severity or check.severity, hits, close_missing=(status == "OK"))
+		fresh = reconcile(check_key, cfg.severity or check.severity, hits, close_missing=(status == "OK"))
 	return {
 		"check": check_key,
 		"status": status,
 		"count": len(hits),
+		"new": fresh,
 		"ms": int((time.monotonic() - started) * 1000),
 	}
 
@@ -72,7 +74,9 @@ def run_all() -> list:
 	return [run_one(key) for key in all_checks()]
 
 
-def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) -> None:
+def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) -> int:
+	"""Returns how many findings are new or came back, so the caller knows whether anyone needs a nudge."""
+	fresh = 0
 	now = now_datetime()
 	existing = {
 		r.name: r
@@ -102,6 +106,7 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 				)
 				doc.flags.ignore_links = True  # a check must never fail a run because a record is odd
 				doc.insert(ignore_permissions=True)
+				fresh += 1
 			except frappe.DuplicateEntryError:
 				pass  # a concurrent run created it first
 			continue
@@ -117,6 +122,7 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 					"reopen_count": cint(row.reopen_count) + 1,
 				}
 			)
+			fresh += 1
 		elif (
 			row.status == "Snoozed" and row.snoozed_until and getdate(row.snoozed_until) <= getdate(nowdate())
 		):
@@ -127,7 +133,7 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 				values.update({"status": "Open", "proposal": None})  # the staged fix will never land
 		frappe.db.set_value("Nila Finding", key, values, update_modified=False)
 	if not close_missing:
-		return
+		return fresh
 	for key, row in existing.items():
 		if key not in hits and row.status in LIVE:
 			frappe.db.set_value(
@@ -141,6 +147,7 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 				},
 				update_modified=False,
 			)
+	return fresh
 
 
 # ---------- who may see what ----------

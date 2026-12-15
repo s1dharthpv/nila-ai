@@ -78,12 +78,22 @@ input{flex:1;font:inherit;padding:8px 10px;border:1px solid #cfd6e3;border-radiu
 .mic,.send{font:inherit;border:1px solid #cfd6e3;background:#fff;border-radius:10px;padding:0 10px;cursor:pointer;display:flex;align-items:center}
 .send{background:#3b55d9;color:#fff;border-color:#3b55d9}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55d9;outline-offset:2px}
+.tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid #eef1f6}
+.tab{font:inherit;font-size:13px;border:0;background:none;padding:6px 10px;border-bottom:2px solid transparent;cursor:pointer;color:#5b6475}
+.tab.on{color:#3b55d9;border-bottom-color:#3b55d9;font-weight:600}
+.tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#c9302c;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.finds{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.finds .empty{color:#5b6475;padding:8px 2px}
+.fc .meta{color:#5b6475;font-size:11px}
+.fc .btns button:disabled{opacity:.6;cursor:default}
 @media (prefers-reduced-motion:reduce){.orb.snap{transition:none}}
 </style>
 <div class="caption" hidden></div>
 <button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><canvas aria-hidden="true"></canvas><span class="badge" hidden>0</span></button>
 <section class="panel" role="dialog" aria-label="Nila assistant" hidden>
   <header><div><strong>Nila</strong></div><button class="x" type="button" aria-label="Close chat">×</button></header>
+  <div class="tabs" role="tablist"><button class="tab on" type="button" role="tab" aria-selected="true" data-tab="chat">Chat</button><button class="tab" type="button" role="tab" aria-selected="false" data-tab="finds">Findings <span class="n" hidden>0</span></button></div>
+  <div class="finds" role="tabpanel" aria-live="polite" hidden></div>
   <div class="msgs" aria-live="polite"></div>
   <div class="chips"></div>
   <form>
@@ -108,6 +118,17 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.enabled = false;
 			this.chipTexts = [];
 			this.busy = false;
+			this.finds = $(".finds");
+			this.tabBtns = this.root.querySelectorAll(".tab");
+			this.tabN = $(".tab .n");
+			this.formEl = $("form");
+			this.tab = "chat";
+			this.findings = [];
+			this.pending = [];
+			this.seen = new Set();
+			this.unseen = 0;
+			this.firstLoad = true;
+			this.sig = "";
 			this.state = "idle";
 			this.queue = [];
 			this.alertIdx = 0;
@@ -123,6 +144,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.loadPos();
 			this.place();
 			this.initOrb();
+			this.tabBtns.forEach((b) =>
+				b.addEventListener("click", () => this.setTab(b.dataset.tab))
+			);
 			const o = this.orb;
 			o.addEventListener("pointerdown", (e) => this.onDown(e));
 			o.addEventListener("pointermove", (e) => this.onMove(e));
@@ -481,11 +505,14 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.orb.dataset.state = s;
 		}
 		updateBadge() {
-			this.badge.hidden = !this.queue.length;
-			this.badge.textContent = this.queue.length;
+			const n = this.findings.filter((f) => f.status === "Open").length;
+			this.badge.hidden = !n;
+			this.badge.textContent = n;
+			this.tabN.hidden = !n;
+			this.tabN.textContent = n;
 		}
 		idleState() {
-			this.setState(this.queue.length ? "alert" : "idle");
+			this.setState(this.unseen > 0 && this.panel.hidden ? "alert" : "idle");
 		}
 		showCaption(text, ms) {
 			if (!this.panel.hidden) return;
@@ -518,6 +545,157 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
+		/* ---------- findings ---------- */
+		setTab(name) {
+			this.tab = name;
+			const finds = name === "finds";
+			this.finds.hidden = !finds;
+			this.msgs.hidden = finds;
+			this.chips.hidden = finds;
+			this.formEl.hidden = finds;
+			this.tabBtns.forEach((b) => {
+				const on = b.dataset.tab === name;
+				b.classList.toggle("on", on);
+				b.setAttribute("aria-selected", String(on));
+			});
+			if (finds) {
+				this.renderFindings();
+				this.markSeen();
+			} else this.input.focus();
+		}
+		markSeen() {
+			this.findings.forEach((f) => this.seen.add(f.name));
+			this.unseen = 0;
+			this.idleState();
+		}
+		async refreshFindings() {
+			try {
+				const [f, pr] = await Promise.all([
+					this.call("my_findings", {}),
+					this.call("my_proposals", {}),
+				]);
+				const before = new Set(this.findings.map((x) => x.name));
+				this.findings = f.message || [];
+				this.pending = pr.message || [];
+				const sig = JSON.stringify([this.findings, this.pending]);
+				const changed = sig !== this.sig;
+				this.sig = sig;
+				const open = this.findings.filter((x) => x.status === "Open");
+				const fresh = open.filter((x) => !this.seen.has(x.name));
+				this.unseen = fresh.length;
+				if (!this.panel.hidden && this.tab === "finds") this.markSeen();
+				this.updateBadge();
+				this.idleState();
+				if (!this.firstLoad && this.panel.hidden) {
+					const added = open.find((x) => !before.has(x.name));
+					if (added) this.showCaption("New: " + added.message, 4500);
+				}
+				this.firstLoad = false;
+				// Re-render only when something changed, so buttons never move under the pointer.
+				if (this.tab === "finds" && changed) this.renderFindings();
+			} catch (e) {
+				/* findings are optional: chat keeps working without them */
+			}
+		}
+		findingCard(f) {
+			const d = document.createElement("div");
+			d.className = "fc";
+			const t = document.createElement("div");
+			t.className = "t";
+			const sev = document.createElement("span");
+			const level = { High: "high", Medium: "med", Low: "low" }[f.severity] || "low";
+			sev.className = "sev " + level;
+			sev.setAttribute("aria-label", f.severity + " severity");
+			t.append(sev, f.message);
+			const meta = document.createElement("div");
+			meta.className = "meta";
+			meta.textContent =
+				f.status + (f.reopen_count ? " · came back " + f.reopen_count + "x" : "");
+			d.append(t, meta);
+			if (f.ref_doctype && f.ref_name) {
+				const row = document.createElement("div");
+				row.className = "s";
+				row.appendChild(this.link(f.ref_doctype, f.ref_name));
+				d.appendChild(row);
+			}
+			const out = document.createElement("div");
+			out.className = "s";
+			const act = async (method, args) => {
+				d.querySelectorAll("button").forEach((b) => (b.disabled = true));
+				try {
+					const r = (await this.call(method, args)).message;
+					await this.refreshFindings();
+					return r;
+				} catch (e) {
+					out.className = "s err";
+					out.textContent = this.errText(e);
+					d.querySelectorAll("button").forEach((b) => (b.disabled = false));
+				}
+			};
+			const staged =
+				f.status === "Fix Drafted" && this.pending.find((p) => p.name === f.proposal);
+			if (staged)
+				d.appendChild(
+					this.proposalCard(staged, () => setTimeout(() => this.refreshFindings(), 800))
+				);
+			else if (f.status === "Fix Drafted") {
+				out.textContent =
+					"A fix was staged. It stays here until the next check confirms it.";
+			}
+			const btns = document.createElement("div");
+			btns.className = "btns";
+			const add = (label, fn, primary) => {
+				const b = document.createElement("button");
+				b.type = "button";
+				b.textContent = label;
+				if (primary) b.className = "go";
+				b.addEventListener("click", fn);
+				btns.appendChild(b);
+			};
+			if (f.status === "Open")
+				add("Acknowledge", () => act("acknowledge_finding", { name: f.name }));
+			if (f.status === "Open" || f.status === "Acknowledged")
+				add("Snooze 7 days", () => act("snooze_finding", { name: f.name, days: 7 }));
+			if (f.can_draft_fix && (f.status === "Open" || f.status === "Acknowledged"))
+				add(
+					"Draft fix",
+					async () => {
+						d.querySelectorAll("button").forEach((b) => (b.disabled = true));
+						try {
+							const r = (await this.call("draft_finding_fix", { name: f.name }))
+								.message;
+							btns.remove();
+							if (r.proposal_card)
+								d.appendChild(
+									this.proposalCard(r.proposal_card, () =>
+										setTimeout(() => this.refreshFindings(), 800)
+									)
+								);
+						} catch (e) {
+							out.className = "s err";
+							out.textContent = this.errText(e);
+							d.querySelectorAll("button").forEach((b) => (b.disabled = false));
+						}
+					},
+					true
+				);
+			if (btns.children.length) d.appendChild(btns);
+			d.appendChild(out);
+			return d;
+		}
+		renderFindings() {
+			this.finds.textContent = "";
+			const live = this.findings.filter((f) => f.status !== "Resolved");
+			if (!live.length) {
+				const e = document.createElement("div");
+				e.className = "empty";
+				e.textContent = "Nothing needs you right now.";
+				this.finds.appendChild(e);
+				return;
+			}
+			live.forEach((f) => this.finds.appendChild(this.findingCard(f)));
+		}
+
 		/* ---------- chat ---------- */
 		toggle() {
 			this.panel.hidden ? this.open() : this.close();
@@ -531,7 +709,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 					"nila",
 					"Hi, I'm Nila. Ask me about your work, or tap a suggestion. I act with your permissions only, and I never submit or approve anything."
 				);
-			this.input.focus();
+			this.refreshFindings();
+			if (this.tab === "chat") this.input.focus();
+			else this.markSeen();
 		}
 		close() {
 			this.panel.hidden = true;
@@ -625,7 +805,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				silent: true,
 			});
 		}
-		proposalCard(p) {
+		proposalCard(p, onDone) {
 			const d = document.createElement("div");
 			d.className = "fc pc";
 			const t = document.createElement("div");
@@ -644,6 +824,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			no.type = "button";
 			no.textContent = "Reject";
 			const done = (msg, node, isErr) => {
+				if (onDone) onDone();
 				b.remove();
 				const r = document.createElement("div");
 				r.className = "s" + (isErr ? " err" : "");
@@ -694,7 +875,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				this.addMsg("nila", this.errText(e));
 			} finally {
 				this.busy = false;
-				this.setState("idle");
+				this.idleState();
 				this.input.focus();
 			}
 		}
@@ -714,6 +895,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		const el = document.createElement("nila-assistant");
 		el.setup(cfg);
 		document.body.appendChild(el);
+		el.refreshFindings();
+		if (frappe.realtime && frappe.realtime.on)
+			frappe.realtime.on("nila_findings_changed", () => el.refreshFindings());
 	}
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
 	else start();

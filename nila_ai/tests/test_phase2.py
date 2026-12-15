@@ -268,6 +268,7 @@ class TestDeliveredNotBilledFix(IntegrationTestCase):
 		frappe.set_user(self.accounts)
 		out = api.draft_finding_fix(self.key)
 		prop = out["proposal"]
+		self.assertEqual(out["proposal_card"]["name"], prop)  # what the orb needs to draw Apply / Reject
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Nila Finding", self.key, "status"), "Fix Drafted")
 		self.assertEqual(frappe.db.get_value("Nila Proposal", prop, "operation"), "Map")

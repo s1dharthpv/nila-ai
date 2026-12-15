@@ -27,9 +27,11 @@ def purge_logs():
 
 def run_checks():
 	"""One bad check must not stop the others or the housekeeping that follows."""
-	from nila_ai.findings import engine
+	from nila_ai.findings import engine, notify
 
 	try:
-		engine.run_all()
+		results = engine.run_all()
+		if any(r.get("new") for r in results):
+			notify.nudge_users()
 	except Exception:
 		frappe.log_error(title="Nila checks run failed")
