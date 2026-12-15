@@ -5,6 +5,14 @@
 	const SIZE = 84,
 		MARGIN = 16;
 	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+	const FACES = {
+		idle: "happy",
+		listening: "listen",
+		thinking: "think",
+		speaking: "talk",
+		alert: "wide",
+		sad: "sad",
+	};
 	const TEMPLATE = `
 <style>
 :host{position:fixed;inset:0;pointer-events:none;z-index:2147483000;font:14px/1.45 Inter,system-ui,sans-serif;color:#141922}
@@ -70,10 +78,50 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 .ev{border:1px solid #e3e7ee;border-radius:8px;padding:6px 8px;font-size:11px;color:#3a4150;background:#fafbfd;display:grid;gap:2px}
 .ev a.l{font-weight:600;color:#3b55d9}
 .fc .btns button:disabled{opacity:.6;cursor:default}
+.face{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.face .look{transform:translate(var(--lx,0px),var(--ly,0px));transition:transform .14s ease-out}
+.face .e,.face .m{opacity:0;transition:opacity .09s}
+.orb[data-face=happy] .e-arc,.orb[data-face=happy] .m-smile,
+.orb[data-face=listen] .e-open,.orb[data-face=listen] .m-smile,
+.orb[data-face=think] .e-open,.orb[data-face=think] .m-flat,
+.orb[data-face=talk] .e-arc,
+.orb[data-face=wide] .e-wide,.orb[data-face=wide] .m-o,
+.orb[data-face=sad] .e-open,.orb[data-face=sad] .m-frown{opacity:1}
+.orb[data-face=sad] .look{transform:translate(0,5px)}
+.orb[data-blink] .e-arc,.orb[data-blink] .e-open,.orb[data-blink] .e-wide{opacity:0}
+.orb[data-blink] .e-line{opacity:1}
+.orb[data-face=think] .look{animation:nila-scan 2.2s ease-in-out infinite}
+.orb[data-face=talk] .m-smile{animation:nila-talk-a .5s steps(1) infinite}
+.orb[data-face=talk] .m-open{animation:nila-talk-b .5s steps(1) infinite}
+.orb[data-face=wide] .look{animation:nila-startle .3s ease-out}
+@keyframes nila-scan{0%,100%{transform:translate(-9px,-3px)}50%{transform:translate(9px,-3px)}}
+@keyframes nila-talk-a{0%{opacity:1}50%{opacity:0}}
+@keyframes nila-talk-b{0%{opacity:0}50%{opacity:1}}
+@keyframes nila-startle{0%{transform:translate(0,-6px) scale(1.12)}100%{transform:translate(0,0) scale(1)}}
+@media (prefers-reduced-motion:reduce){.orb[data-face=think] .look,.orb[data-face=talk] .m-smile,.orb[data-face=talk] .m-open,.orb[data-face=wide] .look{animation:none}.orb[data-face=talk] .m-open{opacity:0}.orb[data-face=talk] .m-smile{opacity:1}}
 @media (prefers-reduced-motion:reduce){.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
 </style>
 <div class="caption" hidden></div>
-<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png" srcset="/assets/nila_ai/images/nila_orb.png 1x, /assets/nila_ai/images/nila_orb@2x.png 2x" alt="" width="84" height="84" draggable="false"></span><svg class="ticks" viewBox="0 0 100 120" aria-hidden="true"><g stroke="#4a8df0" stroke-width="20" stroke-linecap="round"><line x1="22" y1="68" x2="40" y2="28"/><line x1="54" y1="90" x2="86" y2="62"/></g></svg><span class="badge" hidden>0</span></button>
+<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
+<g transform="translate(-82 0)">
+<path class="e e-arc" d="M-27 9 Q0 -25 27 9" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
+<path class="e e-line" d="M-27 3 L27 3" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
+<g class="e e-open"><ellipse rx="17" ry="22" fill="#7cc0fb"/><circle cx="-5" cy="-8" r="5" fill="#e3f3ff"/></g>
+<g class="e e-wide"><ellipse rx="21" ry="27" fill="#7cc0fb"/><circle cx="-6" cy="-10" r="6" fill="#e3f3ff"/></g>
+</g>
+<g transform="translate(82 0)">
+<path class="e e-arc" d="M-27 9 Q0 -25 27 9" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
+<path class="e e-line" d="M-27 3 L27 3" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
+<g class="e e-open"><ellipse rx="17" ry="22" fill="#7cc0fb"/><circle cx="-5" cy="-8" r="5" fill="#e3f3ff"/></g>
+<g class="e e-wide"><ellipse rx="21" ry="27" fill="#7cc0fb"/><circle cx="-6" cy="-10" r="6" fill="#e3f3ff"/></g>
+</g>
+<g transform="translate(1 28.6)">
+<path class="m m-smile" d="M-15 0 Q0 13 15 0" fill="none" stroke="#7cc0fb" stroke-width="8" stroke-linecap="round"/>
+<path class="m m-flat" d="M-12 4 L12 4" fill="none" stroke="#7cc0fb" stroke-width="8" stroke-linecap="round"/>
+<ellipse class="m m-o" rx="10" ry="12" fill="#0f1b38" stroke="#7cc0fb" stroke-width="7"/>
+<ellipse class="m m-open" rx="14" ry="10" fill="#0f1b38" stroke="#7cc0fb" stroke-width="7"/>
+<path class="m m-frown" d="M-14 10 Q0 -3 14 10" fill="none" stroke="#7cc0fb" stroke-width="8" stroke-linecap="round"/>
+</g></g></g></svg></span><svg class="ticks" viewBox="0 0 100 120" aria-hidden="true"><g stroke="#4a8df0" stroke-width="20" stroke-linecap="round"><line x1="22" y1="68" x2="40" y2="28"/><line x1="54" y1="90" x2="86" y2="62"/></g></svg><span class="badge" hidden>0</span></button>
 <section class="panel" role="dialog" aria-label="Nila assistant" hidden>
   <header><div><strong>Nila</strong></div><button class="x" type="button" aria-label="Close chat">×</button></header>
   <div class="tabs" role="tablist"><button class="tab on" type="button" role="tab" aria-selected="true" data-tab="chat">Chat</button><button class="tab" type="button" role="tab" aria-selected="false" data-tab="finds">Findings <span class="n" hidden>0</span></button></div>
@@ -93,6 +141,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.root.innerHTML = TEMPLATE;
 			const $ = (s) => this.root.querySelector(s);
 			this.orb = $(".orb");
+			this.faceEl = $(".face");
 			this.badge = $(".badge");
 			this.cap = $(".caption");
 			this.panel = $(".panel");
@@ -126,12 +175,29 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.pulse = 0;
 		}
 
+		disconnectedCallback() {
+			clearTimeout(this.blinkTimer);
+			clearTimeout(this.faceTimer);
+			clearTimeout(this.sadTimer);
+		}
+
 		connectedCallback() {
 			this.loadPos();
 			this.place();
 			this.tabBtns.forEach((b) =>
 				b.addEventListener("click", () => this.setTab(b.dataset.tab))
 			);
+			this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			this.setState("idle");
+			this.scheduleBlink();
+			let pending = null;
+			document.addEventListener("pointermove", (e) => {
+				if (pending) return;
+				pending = requestAnimationFrame(() => {
+					pending = null;
+					this.glanceAt(e.clientX, e.clientY);
+				});
+			});
 			const o = this.orb;
 			o.addEventListener("pointerdown", (e) => this.onDown(e));
 			o.addEventListener("pointermove", (e) => this.onMove(e));
@@ -326,8 +392,47 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 
 		/* ---------- state ---------- */
 		setState(s) {
+			if (s === "alert" && this.state === "alert") return; // a refresh must not re-startle the face
 			this.state = s;
 			this.orb.dataset.state = s;
+			clearTimeout(this.faceTimer);
+			this.orb.dataset.face = FACES[s] || "happy";
+			// An alert startles for a moment, then settles back to a smile while the orb keeps hopping.
+			if (s === "alert") {
+				this.faceTimer = setTimeout(() => {
+					if (this.state === "alert") this.orb.dataset.face = "happy";
+				}, 1800);
+			}
+		}
+		/* A short sad face for an error or a refusal, then back to whatever the orb was doing. */
+		showSad(ms = 2600) {
+			this.setState("sad");
+			clearTimeout(this.sadTimer);
+			this.sadTimer = setTimeout(() => {
+				if (this.state === "sad") this.idleState();
+			}, ms);
+		}
+		/* Blink at random intervals while the face is calm. Reduced motion: never. */
+		scheduleBlink() {
+			if (this.reduceMotion) return;
+			this.blinkTimer = setTimeout(() => {
+				const calm = ["happy", "listen", "wide"].includes(this.orb.dataset.face);
+				if (calm && !this.orb.hidden) {
+					this.orb.dataset.blink = "1";
+					setTimeout(() => delete this.orb.dataset.blink, 130);
+				}
+				this.scheduleBlink();
+			}, 2500 + Math.random() * 3500);
+		}
+		/* The eyes drift toward the pointer, a few pixels at most. */
+		glanceAt(x, y) {
+			if (this.reduceMotion || this.orb.hidden) return;
+			if (["think", "sad"].includes(this.orb.dataset.face)) return;
+			const r = this.orb.getBoundingClientRect();
+			const nx = Math.max(-1, Math.min(1, (x - (r.left + r.width / 2)) / 320));
+			const ny = Math.max(-1, Math.min(1, (y - (r.top + r.height / 2)) / 320));
+			this.faceEl.style.setProperty("--lx", (nx * 9).toFixed(1) + "px");
+			this.faceEl.style.setProperty("--ly", (ny * 6).toFixed(1) + "px");
 		}
 		updateBadge() {
 			const n = this.findings.filter((f) => f.status === "Open").length;
@@ -750,18 +855,22 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.addMsg("me", text);
 			this.input.value = "";
 			this.setState("thinking");
+			let sad = false;
 			try {
 				const r = (await this.call("ask", { text })).message || {};
+				sad = r.status === "Refused" || r.status === "Error";
 				const nodes = this.rowCards(r.rows || [], r.receipt && r.receipt.source);
 				if (r.proposal_card) nodes.push(this.proposalCard(r.proposal_card));
 				const ev = this.evidence(r);
 				if (ev) nodes.push(ev);
 				this.addMsg("nila", r.text || "I have nothing to add.", nodes);
 			} catch (e) {
+				sad = true;
 				this.addMsg("nila", this.errText(e));
 			} finally {
 				this.busy = false;
-				this.idleState();
+				if (sad) this.showSad();
+				else this.idleState();
 				this.input.focus();
 			}
 		}
