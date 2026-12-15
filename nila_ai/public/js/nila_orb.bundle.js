@@ -1,56 +1,37 @@
-/* Nila AI desk orb. This file is the UI source; the static design reference is NilaAI/mock/index.html.
-   No build step. All server calls go through frappe.call, which adds the CSRF token. */
+/* Nila AI desk orb. The face is the glassy robot bubble in public/images/nila_orb*.png (from the approved Nila robot design).
+   Built into a hashed bundle by bench build. All server calls go through frappe.call, which adds the CSRF token. */
 (function () {
 	"use strict";
-	const SIZE = 72,
-		MARGIN = 16,
-		CV = 88;
+	const SIZE = 84,
+		MARGIN = 16;
 	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-	const STATE_P = {
-		idle: { amp: 1, spd: 1, swirl: 0.25 },
-		listening: { amp: 1.4, spd: 1.7, swirl: 0.5 },
-		thinking: { amp: 1.1, spd: 2.8, swirl: 1.5 },
-		speaking: { amp: 1.5, spd: 2.1, swirl: 0.7 },
-		alert: { amp: 1.35, spd: 1.7, swirl: 0.45 },
-	};
-	/* Frappe Espresso light palette, 500 tones, read from frappe/public/css/espresso/colors.css */
-	const FR = {
-		cyan: [59, 189, 229],
-		blue: [13, 142, 248],
-		violet: [119, 87, 238],
-		purple: [156, 69, 227],
-		pink: [227, 74, 166],
-		orange: [232, 108, 19],
-		yellow: [237, 186, 19],
-		green: [67, 172, 121],
-		red: [224, 52, 52],
-	};
-	const RING = [FR.cyan, FR.blue, FR.violet, FR.purple, FR.pink, FR.orange, FR.yellow, FR.green];
-	const WARM = [FR.pink, FR.red, FR.orange, FR.yellow, FR.orange, FR.red];
-	const lerpC = (a, b, u) => [
-		a[0] + (b[0] - a[0]) * u,
-		a[1] + (b[1] - a[1]) * u,
-		a[2] + (b[2] - a[2]) * u,
-	];
-	const ringAt = (arr, q) => {
-		const n = arr.length;
-		q = ((q % n) + n) % n;
-		const i = Math.floor(q);
-		return lerpC(arr[i], arr[(i + 1) % n], q - i);
-	};
-	const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-
 	const TEMPLATE = `
 <style>
 :host{position:fixed;inset:0;pointer-events:none;z-index:2147483000;font:14px/1.45 Inter,system-ui,sans-serif;color:#141922}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-.orb{--g:rgba(111,140,255,.45);position:absolute;width:72px;height:72px;border-radius:50%;border:0;padding:0;background:none;pointer-events:auto;cursor:grab;touch-action:none}
-.orb canvas{position:absolute;left:-8px;top:-8px;width:88px;height:88px;pointer-events:none;filter:drop-shadow(0 8px 12px var(--g))}
+.orb{position:absolute;width:84px;height:84px;border-radius:50%;border:0;padding:0;background:none;pointer-events:auto;cursor:grab;touch-action:none}
+.orb .body{position:absolute;inset:0;border-radius:50%;filter:drop-shadow(0 8px 12px rgba(59,130,246,.38));animation:nila-float 4.6s ease-in-out infinite;transition:transform .2s ease}
+.orb img{width:100%;height:100%;display:block;border-radius:50%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.orb:hover .body{transform:scale(1.07)}
+.orb .ring{position:absolute;inset:-5px;border-radius:50%;border:2px solid #4a8df0;opacity:0;pointer-events:none}
+.orb .ticks{position:absolute;right:-14px;top:-10px;width:25px;height:30px;opacity:0;pointer-events:none;transition:opacity .2s}
+.orb[data-state=thinking] .body{animation:nila-think 1.3s ease-in-out infinite}
+.orb[data-state=thinking] .ring,.orb[data-state=listening] .ring{animation:nila-ring 1.4s ease-out infinite}
+.orb[data-state=speaking] .body{animation:nila-talk .55s ease-in-out infinite}
+.orb[data-state=alert] .body{animation:nila-hop 1.7s ease-in-out infinite}
+.orb[data-state=alert] .ticks{opacity:1;animation:nila-ticks 1.7s ease-in-out infinite}
 .orb.dragging{cursor:grabbing}
+.orb.dragging .body{animation:none;transform:scale(1.1) rotate(-5deg)}
+@keyframes nila-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes nila-think{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes nila-talk{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes nila-hop{0%,55%,100%{transform:translateY(0)}20%{transform:translateY(-8px)}35%{transform:translateY(0)}45%{transform:translateY(-3px)}}
+@keyframes nila-ring{0%{opacity:.8;transform:scale(.92)}100%{opacity:0;transform:scale(1.25)}}
+@keyframes nila-ticks{0%,60%,100%{transform:scale(1);opacity:1}20%{transform:scale(1.18);opacity:.75}}
 .orb.snap{transition:left .25s ease,top .25s ease}
 .orb:focus-visible{outline:3px solid #141922;outline-offset:4px}
-.badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#c9302c;color:#fff;font:600 11px/20px sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff;z-index:1}
+.badge{position:absolute;bottom:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#c9302c;color:#fff;font:600 11px/20px sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff;z-index:1}
 .caption{position:absolute;max-width:260px;background:#141922;color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;pointer-events:none;box-shadow:0 6px 20px rgba(20,25,34,.25)}
 .panel{position:absolute;pointer-events:auto;background:#fff;border:1px solid #dde3ee;border-radius:16px;box-shadow:0 18px 50px rgba(20,25,34,.2);display:flex;flex-direction:column;overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;background:linear-gradient(180deg,#f6f9ff,#fff)}
@@ -89,10 +70,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 .ev{border:1px solid #e3e7ee;border-radius:8px;padding:6px 8px;font-size:11px;color:#3a4150;background:#fafbfd;display:grid;gap:2px}
 .ev a.l{font-weight:600;color:#3b55d9}
 .fc .btns button:disabled{opacity:.6;cursor:default}
-@media (prefers-reduced-motion:reduce){.orb.snap{transition:none}}
+@media (prefers-reduced-motion:reduce){.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
 </style>
 <div class="caption" hidden></div>
-<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><canvas aria-hidden="true"></canvas><span class="badge" hidden>0</span></button>
+<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png" srcset="/assets/nila_ai/images/nila_orb.png 1x, /assets/nila_ai/images/nila_orb@2x.png 2x" alt="" width="84" height="84" draggable="false"></span><svg class="ticks" viewBox="0 0 100 120" aria-hidden="true"><g stroke="#4a8df0" stroke-width="20" stroke-linecap="round"><line x1="22" y1="68" x2="40" y2="28"/><line x1="54" y1="90" x2="86" y2="62"/></g></svg><span class="badge" hidden>0</span></button>
 <section class="panel" role="dialog" aria-label="Nila assistant" hidden>
   <header><div><strong>Nila</strong></div><button class="x" type="button" aria-label="Close chat">×</button></header>
   <div class="tabs" role="tablist"><button class="tab on" type="button" role="tab" aria-selected="true" data-tab="chat">Chat</button><button class="tab" type="button" role="tab" aria-selected="false" data-tab="finds">Findings <span class="n" hidden>0</span></button></div>
@@ -141,12 +122,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.drag = null;
 			this.capTimer = null;
 			this.lastMoveT = 0;
+			this.vel = { x: 0, y: 0 };
+			this.pulse = 0;
 		}
 
 		connectedCallback() {
 			this.loadPos();
 			this.place();
-			this.initOrb();
 			this.tabBtns.forEach((b) =>
 				b.addEventListener("click", () => this.setTab(b.dataset.tab))
 			);
@@ -340,166 +322,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				e.preventDefault();
 				this.toggle();
 			}
-		}
-
-		/* ---------- amoeba orb (canvas) ---------- */
-		initOrb() {
-			this.cv = this.orb.querySelector("canvas");
-			this.g = this.cv.getContext("2d");
-			const dpr = Math.min(2, devicePixelRatio || 1);
-			this.cv.width = CV * dpr;
-			this.cv.height = CV * dpr;
-			this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
-			this.t = Math.random() * 100;
-			this.last = performance.now();
-			this.lv = 0;
-			this.pulse = 0;
-			this.vel = { x: 0, y: 0 };
-			this.hover = { a: 0, w: 0, tw: 0 };
-			this.cur = { amp: 1, spd: 1, swirl: 0.25 };
-			this.phase = Math.random() * 8;
-			this.warm = 0;
-			this.reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-			this.orb.addEventListener("pointermove", (e) => {
-				if (this.drag) return;
-				const r = this.orb.getBoundingClientRect();
-				this.hover.a = Math.atan2(
-					e.clientY - (r.top + r.height / 2),
-					e.clientX - (r.left + r.width / 2)
-				);
-				this.hover.tw = 1;
-			});
-			this.orb.addEventListener("pointerleave", () => {
-				this.hover.tw = 0;
-			});
-			this.raf = requestAnimationFrame((n) => this.frame(n));
-		}
-		disconnectedCallback() {
-			cancelAnimationFrame(this.raf);
-		}
-		frame(now) {
-			this.raf = requestAnimationFrame((n) => this.frame(n));
-			const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016);
-			this.last = now;
-			if (this.orb.hidden) return;
-			const P = STATE_P[this.state] || STATE_P.idle,
-				cur = this.cur;
-			const k = Math.min(1, dt * 4);
-			cur.amp += (P.amp - cur.amp) * k;
-			cur.spd += (P.spd - cur.spd) * k;
-			cur.swirl += (P.swirl - cur.swirl) * k;
-			if (!this.reduce) {
-				this.t += dt;
-				this.phase += dt * (0.28 + 0.12 * cur.spd);
-			}
-			this.warm += ((this.state === "alert" ? 1 : 0) - this.warm) * Math.min(1, dt * 3);
-			const ph = this.phase,
-				tint = (q) => {
-					const a = ringAt(RING, q);
-					return this.warm > 0.01 ? lerpC(a, ringAt(WARM, q * 0.75), this.warm) : a;
-				};
-			this.orb.style.setProperty("--g", css(tint(ph + 4), 0.5));
-			const t = this.t,
-				st = this.state,
-				spd = cur.spd;
-			const want =
-				st === "listening"
-					? 0.45 + 0.45 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1))
-					: st === "speaking"
-					? 0.4 + 0.4 * Math.abs(Math.sin(t * 6.5))
-					: st === "thinking"
-					? 0.12
-					: 0;
-			this.lv += (want - this.lv) * Math.min(1, dt * 8);
-			this.pulse = Math.max(0, this.pulse - dt * 2.5);
-			const dec = Math.pow(0.002, dt);
-			this.vel.x *= dec;
-			this.vel.y *= dec;
-			const sp = Math.hypot(this.vel.x, this.vel.y),
-				stretch = Math.min(5, sp * 0.006),
-				va = Math.atan2(this.vel.y, this.vel.x);
-			this.hover.w += (this.hover.tw - this.hover.w) * Math.min(1, dt * 6);
-
-			const R = 24,
-				N = 72,
-				A = cur.amp * (this.reduce ? 0.25 : 1) + this.pulse * 0.8,
-				rot = t * cur.swirl,
-				c0 = CV / 2,
-				pts = [];
-			for (let i = 0; i < N; i++) {
-				const th = (i / N) * Math.PI * 2,
-					u = th + rot;
-				let f =
-					0.045 * Math.sin(2 * u + t * 0.7 * spd + 0.9) +
-					0.06 * Math.sin(3 * u + t * 1.1 * spd - 1.2) +
-					0.035 * Math.sin(4 * u + t * 1.7 * spd + 0.4) +
-					0.025 * Math.sin(5 * u - t * 1.3 * spd + 2);
-				f =
-					f * A +
-					this.lv *
-						(0.03 * Math.sin(7 * th + t * 9) + 0.022 * Math.sin(11 * th - t * 12));
-				let r = R * (1 + f);
-				r += stretch * (0.7 * Math.cos(2 * (th - va)) - 0.5 * Math.cos(th - va));
-				r += this.hover.w * 3.5 * Math.pow(Math.max(0, Math.cos(th - this.hover.a)), 3);
-				pts.push([c0 + Math.cos(th) * r, c0 + Math.sin(th) * r]);
-			}
-			const g = this.g,
-				mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-			g.clearRect(0, 0, CV, CV);
-			g.beginPath();
-			const m0 = mid(pts[N - 1], pts[0]);
-			g.moveTo(m0[0], m0[1]);
-			for (let i = 0; i < N; i++) {
-				const p = pts[i],
-					m = mid(p, pts[(i + 1) % N]);
-				g.quadraticCurveTo(p[0], p[1], m[0], m[1]);
-			}
-			g.closePath();
-			g.save();
-			g.clip();
-			g.fillStyle = css(lerpC(tint(ph + 1), [255, 255, 255], 0.86));
-			g.fillRect(0, 0, CV, CV);
-			if (g.createConicGradient) {
-				/* slowly turning colour wheel built from Frappe's own tones */
-				const cg = g.createConicGradient(t * 0.35, c0, c0);
-				for (let j = 0; j <= 8; j++) cg.addColorStop(j / 8, css(tint(ph + j), 0.6));
-				g.fillStyle = cg;
-				g.fillRect(0, 0, CV, CV);
-			}
-			[
-				[0, 0.9, 1.3, 0],
-				[2.7, 1.1, 0.8, 2.1],
-				[5.3, 0.7, 1.6, 4.2],
-			].forEach(([off, sx, sy, seed]) => {
-				const bx = c0 + Math.cos(t * 0.3 * sx * spd + seed) * 12,
-					by = c0 + Math.sin(t * 0.25 * sy * spd + seed * 1.3) * 12;
-				const col = tint(ph + off),
-					rg = g.createRadialGradient(bx, by, 0, bx, by, 21);
-				rg.addColorStop(0, css(col, 0.8));
-				rg.addColorStop(1, css(col, 0));
-				g.fillStyle = rg;
-				g.fillRect(0, 0, CV, CV);
-			});
-			const hx = c0 - 8 + Math.sin(t * 0.6) * 2,
-				hy = c0 - 9 + Math.cos(t * 0.5) * 2;
-			const hg = g.createRadialGradient(hx, hy, 0, hx, hy, 15);
-			hg.addColorStop(0, "rgba(255,255,255,.95)");
-			hg.addColorStop(1, "rgba(255,255,255,0)");
-			g.fillStyle = hg;
-			g.fillRect(0, 0, CV, CV);
-			g.restore();
-			g.lineWidth = 1.6;
-			if (g.createConicGradient) {
-				/* iridescent rim */
-				const rm = g.createConicGradient(-t * 0.5, c0, c0);
-				for (let j = 0; j <= 8; j++)
-					rm.addColorStop(
-						j / 8,
-						css(lerpC(tint(ph + j + 3), [255, 255, 255], 0.25), 0.95)
-					);
-				g.strokeStyle = rm;
-			} else g.strokeStyle = "rgba(255,255,255,.75)";
-			g.stroke();
 		}
 
 		/* ---------- state ---------- */
