@@ -166,7 +166,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.voiceCfg = { enabled: false, lang: "en-IN", name: "" };
 			this.SR = null;
 			this.rec = null;
-			this.pending = null;
+			this.awaiting = null; // a spoken draft waiting for yes or no (not the staged-proposals list, which is this.pending)
 			this.speaking = false;
 			this.muted = false;
 			this.tab = "chat";
@@ -623,7 +623,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		/* A spoken request. While a draft waits for confirmation, "yes" and "no" answer it. */
 		heard(text) {
-			const p = this.pending;
+			const p = this.awaiting;
 			if (p) {
 				if (
 					/^\s*(yes|yeah|yep|confirm|confirmed|stage it|go ahead|do it|ok|okay|sure)\b/i.test(
@@ -784,7 +784,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			no.type = "button";
 			no.textContent = "Cancel";
 			const clear = () => {
-				if (this.pending && this.pending.name === c.name) this.pending = null;
+				if (this.awaiting && this.awaiting.name === c.name) this.awaiting = null;
 				clearTimeout(timer);
 			};
 			const finish = (msg, isErr) => {
@@ -825,7 +825,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 					finish(this.errText(e), true);
 				}
 			});
-			this.pending = {
+			this.awaiting = {
 				name: c.name,
 				confirm: () => go.click(),
 				cancel: (quiet) => no.dispatchEvent(Object.assign(new Event("click"), { quiet })),

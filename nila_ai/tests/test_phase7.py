@@ -222,3 +222,16 @@ class TestVoice(IntegrationTestCase):
 
 		tasks.purge_logs()
 		self.assertFalse(frappe.db.exists("Nila Voice Confirmation", name))
+
+	def test_the_orb_keeps_the_voice_confirmation_apart_from_the_proposals_list(self):
+		"""Regression: both once shared one field, so every spoken command failed after the findings loaded."""
+		import pathlib
+		import re
+
+		js = (pathlib.Path(voice.__file__).parent / "public" / "js" / "nila_orb.bundle.js").read_text()
+		heard = js[js.index("heard(text) {") : js.index("pickVoice()")]
+		self.assertIn("this.awaiting", heard)
+		self.assertNotIn("this.pending", heard)
+		self.assertTrue(
+			re.search(r"this\.pending\s*=\s*pr\.message", js)
+		)  # the findings list keeps its own field
