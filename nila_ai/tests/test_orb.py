@@ -49,7 +49,7 @@ class TestOrbBoot(IntegrationTestCase):
 
 	def test_hook_and_asset_are_registered(self):
 		self.assertIn("nila_ai.boot.extend_bootinfo", frappe.get_hooks("extend_bootinfo"))
-		self.assertIn("/assets/nila_ai/js/nila_orb.js", frappe.get_hooks("app_include_js"))
+		self.assertIn("nila_orb.bundle.js", frappe.get_hooks("app_include_js"))
 
 
 class TestAskProposalCard(IntegrationTestCase):

@@ -35,7 +35,7 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/nila_ai/css/nila_ai.css"
-app_include_js = "/assets/nila_ai/js/nila_orb.js"
+app_include_js = "nila_orb.bundle.js"
 extend_bootinfo = "nila_ai.boot.extend_bootinfo"
 
 # include js, css files in header of web template
