@@ -22,7 +22,9 @@
   "monthly_cost_cap",
   "voice_section",
   "voice_language",
-  "voice_name"
+  "voice_name",
+  "raven_bot_section",
+  "raven_bot"
  ],
  "fields": [
   {
@@ -131,6 +133,17 @@
    "fieldname": "voice_name",
    "fieldtype": "Data",
    "label": "Preferred voice name"
+  },
+  {
+   "fieldname": "raven_bot_section",
+   "fieldtype": "Section Break",
+   "label": "Raven chat"
+  },
+  {
+   "description": "Optional. The name of a bot you created in Raven (leave Is AI Bot off). People can then message Nila in a direct message and she answers in the same conversation, never in channels. Empty means off.",
+   "fieldname": "raven_bot",
+   "fieldtype": "Data",
+   "label": "Raven bot name"
   }
  ],
  "grid_page_length": 50,
@@ -138,7 +151,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 17:39:14.420576",
+ "modified": "2026-12-15 17:53:14.448746",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",

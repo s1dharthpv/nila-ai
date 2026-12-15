@@ -116,7 +116,7 @@ jobs:
         # Run each module on its own: `run-tests --app` does not collect every module of this app.
         run: |
           bench --site test_site set-config allow_tests true
-          for module in test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_llm test_policy_lint test_orb; do
+          for module in test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_phase7 test_phase8 test_llm test_policy_lint test_orb; do
             bench --site test_site run-tests --module nila_ai.tests.$module
           done
         env:

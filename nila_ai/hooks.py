@@ -160,13 +160,8 @@ extend_bootinfo = "nila_ai.boot.extend_bootinfo"
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+# One named doctype only, never "*". Harmless when Raven is not installed: nothing ever inserts that doctype.
+doc_events = {"Raven Message": {"after_insert": "nila_ai.raven.on_message"}}
 
 # Scheduled Tasks
 # ---------------

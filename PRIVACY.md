@@ -39,6 +39,10 @@ Voice is off until an administrator switches it on for a role.
 - Spoken replies use the browser's own speech synthesis. Some browser voices are online voices, which send the spoken text to the voice's provider; others run entirely on the device.
 - A spoken request for a draft is read back to the person and only staged after they confirm. A short-lived record of what was read back is kept in Nila Voice Confirmation and deleted with the other logs.
 
+## Raven chat (when an administrator connects a Raven bot)
+
+Messages people send to Nila in a Raven direct message are stored by Raven on your site, under Raven's own settings. Nila reads the text, logs it in the Nila Log like any other question, and replies in the same direct message. Nothing else leaves your site; if a model is configured, the same rules as above apply.
+
 ## What Nila does not do
 
 - Nila does not receive or store audio.

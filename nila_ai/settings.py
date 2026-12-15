@@ -19,7 +19,7 @@ DEFAULTS = {
 
 
 DEFAULT_FLOATS = {"monthly_cost_cap": 0.0}
-DEFAULT_TEXTS = {"voice_language": "en-IN", "voice_name": ""}
+DEFAULT_TEXTS = {"voice_language": "en-IN", "voice_name": "", "raven_bot": ""}
 
 
 def get_text(name: str) -> str:
