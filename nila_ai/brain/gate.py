@@ -42,6 +42,7 @@ def resolve_policy(user: str):
 	names = frappe.get_all("Nila Role Policy", filters={"enabled": 1, "role": ["in", roles]}, pluck="name")
 	if not names:
 		return None, "Your role is not enabled for Nila AI."
+	drafts_on = bool(settings.get("drafts_enabled"))
 	enabled_tools = set(frappe.get_all("Nila Tool", filters={"enabled": 1}, pluck="name"))
 	registry = all_tools()
 	policy = Policy(user=user)
@@ -60,8 +61,8 @@ def resolve_policy(user: str):
 			tool = registry.get(row.tool)
 			if not tool or row.tool not in enabled_tools:
 				continue
-			if tool.risk == DRAFT and doc.mode != "Draft":
-				continue
+			if tool.risk == DRAFT and (doc.mode != "Draft" or not drafts_on):
+				continue  # the drafts kill switch hides every draft tool
 			policy.tools.add(row.tool)
 	policy.daily_cap = max(caps) if caps else settings.get("default_daily_cap")
 	if not policy.tools:

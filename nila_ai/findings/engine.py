@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, cstr, getdate, now_datetime, nowdate
 
+from nila_ai import settings
 from nila_ai.findings.registry import MAX_HITS, all_checks
 from nila_ai.tools.registry import NilaError
 
@@ -71,6 +72,8 @@ def run_one(check_key: str) -> dict:
 
 
 def run_all() -> list:
+	if not settings.get("checks_enabled"):
+		return []  # kill switch: no checks, existing findings stay as they are
 	return [run_one(key) for key in all_checks()]
 
 

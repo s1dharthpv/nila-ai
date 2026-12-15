@@ -12,7 +12,18 @@ DEFAULTS = {
 	"llm_enabled": 1,
 	"monthly_token_cap": 0,
 	"record_model_calls": 1,
+	"drafts_enabled": 1,
+	"checks_enabled": 1,
+	"max_tokens_per_request": 20000,
 }
+
+
+DEFAULT_FLOATS = {"monthly_cost_cap": 0.0}
+
+
+def get_float(name: str) -> float:
+	value = frappe.db.get_single_value("Nila Settings", name)
+	return float(DEFAULT_FLOATS[name] if value in (None, "") else value)
 
 
 def get(name: str) -> int:

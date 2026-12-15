@@ -14,7 +14,12 @@
   "fast_path_enabled",
   "llm_enabled",
   "monthly_token_cap",
-  "record_model_calls"
+  "record_model_calls",
+  "safety_section",
+  "drafts_enabled",
+  "checks_enabled",
+  "max_tokens_per_request",
+  "monthly_cost_cap"
  ],
  "fields": [
   {
@@ -72,6 +77,39 @@
    "fieldname": "record_model_calls",
    "fieldtype": "Check",
    "label": "Record what is sent to models (flight recorder)"
+  },
+  {
+   "fieldname": "safety_section",
+   "fieldtype": "Section Break",
+   "label": "Safety limits and kill switches"
+  },
+  {
+   "default": "1",
+   "description": "Off hides every draft tool, so nothing new can be staged and staged drafts can no longer be applied. Reading still works.",
+   "fieldname": "drafts_enabled",
+   "fieldtype": "Check",
+   "label": "Allow drafts"
+  },
+  {
+   "default": "1",
+   "description": "Off stops the scheduled and on-demand checks. Existing findings stay as they are.",
+   "fieldname": "checks_enabled",
+   "fieldtype": "Check",
+   "label": "Run daily checks"
+  },
+  {
+   "default": "20000",
+   "description": "A request that has used more than this across its model calls is stopped. 0 means no limit.",
+   "fieldname": "max_tokens_per_request",
+   "fieldtype": "Int",
+   "label": "Model token budget per request"
+  },
+  {
+   "default": "0",
+   "description": "In the currency of your provider price fields. 0 means no cap. Based on the estimated cost in Nila Log.",
+   "fieldname": "monthly_cost_cap",
+   "fieldtype": "Float",
+   "label": "Monthly model cost cap"
   }
  ],
  "grid_page_length": 50,
@@ -79,7 +117,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 16:46:24.162238",
+ "modified": "2026-12-15 17:16:55.152688",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",

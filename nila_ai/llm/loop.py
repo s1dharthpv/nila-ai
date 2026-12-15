@@ -13,7 +13,7 @@ from frappe.utils import get_first_day, nowdate
 from nila_ai import settings
 from nila_ai.llm import chain, recorder, redact
 from nila_ai.llm.types import LLMError, LLMRequest, Message, ToolSpec
-from nila_ai.tools.registry import NilaError, get_tool, validate_args
+from nila_ai.tools.registry import DRAFT, NilaError, get_tool, validate_args
 
 MAX_ROWS = 20
 MAX_RESULT_CHARS = 6000
@@ -52,8 +52,15 @@ def tokens_this_month() -> int:
 	return int((row[0][0] if row and row[0] else 0) or 0)
 
 
+def cost_this_month() -> float:
+	log = frappe.qb.DocType("Nila Log")
+	row = frappe.qb.from_(log).select(Sum(log.cost)).where(log.creation >= get_first_day(nowdate())).run()
+	return float((row[0][0] if row and row[0] else 0) or 0)
+
+
 def _wrap(payload: dict) -> str:
-	body = json.dumps(payload, default=str)[:MAX_RESULT_CHARS]
+	# Record text can contain anything, including a fake closing tag meant to end the untrusted block early.
+	body = json.dumps(payload, default=str)[:MAX_RESULT_CHARS].replace("</tool_result", "<\\/tool_result")
 	return f'<tool_result untrusted="true">\n{body}\n</tool_result>'
 
 
@@ -64,6 +71,15 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	if not call.valid:
 		return _wrap({"error": "The tool arguments were not a valid JSON object."})
 	tool = tools[call.name]
+	if tool.risk == DRAFT and state["tainted"]:
+		# Once records have been read, text inside them could be steering the model. A draft must be asked for
+		# directly, before any data is read, so injected text can never stage one.
+		steps.append({"tool": call.name, "refused": True})
+		return _wrap(
+			{
+				"error": "Drafting is not available after reading records in the same request. Ask the user to request the draft directly."
+			}
+		)
 	try:
 		args = validate_args(tool, call.arguments)
 		out = tool.handler(args)
@@ -75,6 +91,7 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	except Exception:
 		frappe.log_error(title="Nila tool failed (model route)")
 		return _wrap({"error": "The tool failed."})
+	state["tainted"] = True
 	summary, sendable, withheld = redact.apply(out, policy.redactions)
 	state["withheld"].update(withheld)
 	steps.append(
@@ -106,14 +123,28 @@ def run(text: str, policy) -> dict:
 			reason="monthly token cap",
 		)
 
+	cost_cap = settings.get_float("monthly_cost_cap")
+	if cost_cap and cost_this_month() >= cost_cap:
+		return _outcome(
+			"Refused",
+			"This site has reached its monthly model cost limit.",
+			usage,
+			reason="monthly cost cap",
+		)
+
 	tools = {key: get_tool(key) for key in sorted(policy.tools) if get_tool(key)}
 	specs = [ToolSpec(t.key, t.description, schema_for(t)) for t in tools.values()]
 	messages = [Message("user", text)]
 	max_steps = settings.get("max_tool_steps")
-	steps, state, final = [], {"rows": [], "proposal": None, "withheld": set()}, ""
+	steps, state, final = [], {"rows": [], "proposal": None, "withheld": set(), "tainted": False}, ""
+	budget = settings.get("max_tokens_per_request")
 
 	for round_ in range(max_steps + 1):
-		offer = specs if round_ < max_steps else []
+		offer = (
+			[s for s in specs if not (state["tainted"] and tools[s.name].risk == DRAFT)]
+			if round_ < max_steps
+			else []
+		)
 		request = LLMRequest(SYSTEM, messages, offer)
 		try:
 			result = chain.run(request, policy.locality, policy.provider)
@@ -143,6 +174,15 @@ def run(text: str, policy) -> dict:
 			result.tokens_in * (price.get("price_in_per_million") or 0)
 			+ result.tokens_out * (price.get("price_out_per_million") or 0)
 		) / 1_000_000
+		if budget and usage["tokens_in"] + usage["tokens_out"] > budget:
+			return _outcome(
+				"Refused",
+				"This request used more than its model budget, so I stopped.",
+				usage,
+				reason="request token budget",
+				steps=steps,
+				rows=state["rows"],
+			)
 		if not result.tool_calls:
 			final = result.text.strip()
 			break

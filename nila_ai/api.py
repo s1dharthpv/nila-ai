@@ -112,3 +112,17 @@ def lint_policy(name: str) -> list:
 	from nila_ai.policy_lint import lint
 
 	return lint(doc.role, [r.tool for r in doc.tools], doc.mode)
+
+
+@frappe.whitelist(methods=["POST"])
+def emergency_stop() -> dict:
+	"""One call that switches Nila off: no asks, no drafts, no model. System Managers only. Switch things back on by hand."""
+	frappe.only_for("System Manager")
+	for field in ("enabled", "drafts_enabled", "llm_enabled"):
+		frappe.db.set_single_value("Nila Settings", field, 0)
+	frappe.clear_document_cache("Nila Settings", "Nila Settings")
+	frappe.get_doc("Nila Settings").add_comment(
+		"Info",
+		f"Emergency stop pressed by {frappe.session.user}: Nila, drafts and the model are switched off.",
+	)
+	return {"enabled": 0, "drafts_enabled": 0, "llm_enabled": 0}

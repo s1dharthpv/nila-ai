@@ -40,6 +40,9 @@ bench build --apps nila_ai
 - Staged drafts are hashed, expire, and can only be applied by the person who asked.
 - Tool results sent to a model are marked as untrusted data.
 - The only outbound network call is to the model provider you configure.
+- Once a model has read records in a request, it cannot stage a draft in that same request, so text hidden inside a record cannot steer it into creating one.
+- Limits per request (tool steps, tool calls per step, model token budget) and per month (tokens, estimated cost), plus a daily request cap per role.
+- Kill switches in **Nila Settings**: Enabled, Allow drafts, Run daily checks, and the model switch, each on its own. **Emergency stop** switches off Nila, drafts and the model in one click. You can also disable a single tool or a single provider.
 
 ## Known limits
 
@@ -47,6 +50,7 @@ bench build --apps nila_ai
 - What a person types into the chat goes to the model as typed, when a model is used.
 - The flight recorder keeps request bodies up to 60,000 characters.
 - Credit limit checks use the limit set on the Customer only.
+- The prompt-injection controls are tested against a model that always obeys injected text, which shows they do not rely on the model resisting. How particular models behave is not measured.
 - Voice, shadow mode and chat-app adapters are not part of this version.
 
 ## Support and privacy
@@ -60,7 +64,7 @@ cd apps/nila_ai
 pre-commit install
 bench build --apps nila_ai      # after changing public/js
 # run each test module on its own
-for m in test_phase1 test_phase2 test_phase4 test_llm test_policy_lint test_orb; do
+for m in test_phase1 test_phase2 test_phase4 test_phase5 test_llm test_policy_lint test_orb; do
   bench --site your.site run-tests --module nila_ai.tests.$m
 done
 ```
