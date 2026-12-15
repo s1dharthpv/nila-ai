@@ -10,7 +10,7 @@ from nila_ai import settings
 from nila_ai.brain import fastpath, gate
 from nila_ai.llm import chain
 from nila_ai.llm import loop as model_loop
-from nila_ai.tools import NilaError, get_tool, validate_args
+from nila_ai.tools.registry import NilaError, get_tool, validate_args
 
 NO_MATCH = (
 	"I can't answer that yet. Try asking for your to-dos, overdue invoices, stock, open orders or quotations."

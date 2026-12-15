@@ -9,7 +9,7 @@ from frappe.tests import IntegrationTestCase
 from nila_ai import api
 from nila_ai.policy_lint import lint, role_can
 from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy
-from nila_ai.tools import all_tools
+from nila_ai.tools.registry import all_tools
 
 
 @unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext doctypes")

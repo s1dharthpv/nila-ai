@@ -13,8 +13,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, cstr, getdate, now_datetime, nowdate
 
-from nila_ai.findings import MAX_HITS, all_checks
-from nila_ai.tools import NilaError
+from nila_ai.findings.registry import MAX_HITS, all_checks
+from nila_ai.tools.registry import NilaError
 
 LIVE = ("Open", "Acknowledged", "Snoozed", "Fix Drafted")
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
@@ -248,7 +248,7 @@ def snooze(finding_name: str, days: int) -> dict:
 def draft_fix(finding_name: str) -> dict:
 	"""Stage the fix as the current user, through the same gate as any draft tool. Nothing is saved until they apply it."""
 	from nila_ai.brain import gate
-	from nila_ai.tools import get_tool
+	from nila_ai.tools.registry import get_tool
 
 	row = _owned(finding_name)
 	check = all_checks().get(row.check)

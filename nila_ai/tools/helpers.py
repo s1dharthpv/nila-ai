@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import cstr
 
-from nila_ai.tools import NilaError
+from nila_ai.tools.registry import NilaError
 
 
 def result(text: str, rows: list, source: str, filters=None) -> dict:

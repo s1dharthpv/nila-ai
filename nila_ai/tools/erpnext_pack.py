@@ -4,8 +4,8 @@ import frappe
 from frappe.utils import add_days, flt, nowdate
 
 from nila_ai.proposals import create_proposal
-from nila_ai.tools import DRAFT, NilaError, tool
 from nila_ai.tools.helpers import money, resolve, result
+from nila_ai.tools.registry import DRAFT, NilaError, tool
 
 APP = "erpnext"
 LIMIT = {"type": "integer", "min": 1, "max": 50}

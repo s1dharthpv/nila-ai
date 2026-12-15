@@ -1,6 +1,6 @@
 from nila_ai import settings
-from nila_ai.findings import sync_checks
-from nila_ai.tools import sync_registry
+from nila_ai.findings.registry import sync_checks
+from nila_ai.tools.registry import sync_registry
 
 
 def after_install():

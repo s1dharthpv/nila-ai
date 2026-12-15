@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
 from nila_ai import settings
-from nila_ai.tools import NilaError
+from nila_ai.tools.registry import NilaError
 
 # What a proposal may create. Anything outside this list is refused at staging and again at apply.
 ALLOWED = {

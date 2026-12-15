@@ -3,8 +3,8 @@
 import frappe
 from frappe.utils import strip_html_tags
 
-from nila_ai.tools import tool
 from nila_ai.tools.helpers import result
+from nila_ai.tools.registry import tool
 
 
 @tool(

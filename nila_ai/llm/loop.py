@@ -13,7 +13,7 @@ from frappe.utils import get_first_day, nowdate
 from nila_ai import settings
 from nila_ai.llm import chain, recorder, redact
 from nila_ai.llm.types import LLMError, LLMRequest, Message, ToolSpec
-from nila_ai.tools import NilaError, get_tool, validate_args
+from nila_ai.tools.registry import NilaError, get_tool, validate_args
 
 MAX_ROWS = 20
 MAX_RESULT_CHARS = 6000

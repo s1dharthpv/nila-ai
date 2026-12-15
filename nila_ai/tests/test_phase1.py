@@ -8,7 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from nila_ai import api
-from nila_ai.tools import NilaError, get_tool, validate_args
+from nila_ai.tools.registry import NilaError, get_tool, validate_args
 
 SALES_TOOLS = [
 	"my_todos",

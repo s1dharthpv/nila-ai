@@ -11,7 +11,7 @@ from frappe.query_builder.functions import Max, Sum
 from frappe.utils import add_days, flt, nowdate
 from pypika.terms import Case
 
-from nila_ai.findings import Hit, check
+from nila_ai.findings.registry import Hit, check
 
 APP = "erpnext"
 OPEN_STATUSES = ("Closed", "On Hold")

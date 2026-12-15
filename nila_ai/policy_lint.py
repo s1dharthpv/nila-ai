@@ -7,7 +7,7 @@ permissions, sharing or document-level rules that a role-level check cannot see.
 
 import frappe
 
-from nila_ai.tools import all_tools
+from nila_ai.tools.registry import all_tools
 
 
 def role_can(role: str, doctype: str, ptype: str) -> bool:

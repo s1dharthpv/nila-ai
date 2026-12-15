@@ -7,7 +7,7 @@ import frappe
 from frappe.utils import cint, get_datetime, today
 
 from nila_ai import settings
-from nila_ai.tools import DRAFT, all_tools
+from nila_ai.tools.registry import DRAFT, all_tools
 
 # Nila reads and drafts. It never performs these actions, whatever the model or the user asks.
 BLOCKED_INTENT = re.compile(

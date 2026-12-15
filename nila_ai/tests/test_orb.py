@@ -7,7 +7,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from nila_ai import api, boot, tasks
-from nila_ai.findings import _REGISTRY, engine, notify, sync_checks
+from nila_ai.findings import engine, notify
+from nila_ai.findings.registry import _REGISTRY, sync_checks
 from nila_ai.proposals import digest
 from nila_ai.tests.test_phase1 import make_policy, make_user, set_enabled
 from nila_ai.tests.test_phase2 import HITS, KEY, dummy_check

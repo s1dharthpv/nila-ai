@@ -1,40 +1,74 @@
-### Nila AI
+# Nila AI
 
-Governance layer for AI on ERPNext: role policy, staged writes, findings and audit
+An assistant for ERPNext that is governed by your own rules. Each role gets only the tools you allow, every change it proposes is a draft that a person applies as themselves, and every answer shows where it came from.
 
-### Installation
+## What it does
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
+- **Role policy and audit.** Nobody can use Nila until a System Manager enables their role and lists the tools it may use. Everything is logged.
+- **Staged writes.** Nila never writes business data. It stages a draft (for example a quotation, or an invoice from a delivered order) and the person who asked presses Apply. The draft is created with that person's own permissions and is never submitted for them.
+- **Findings.** A daily set of read-only checks looks for things that look wrong (delivered but not billed, overdue invoices, credit limit breaches, unallocated payments, negative stock, drafts left behind, late deliveries). A finding closes by itself once the condition is gone. People only see findings for records they are allowed to read.
+- **Receipts.** Each answer has an Evidence drawer: the tool, its arguments, the source, the filters, the records, and whether a model was used.
+- **Your choice of model, or none.** Common questions are answered straight from the database with no model. For the rest you can connect any OpenAI-compatible endpoint, Claude, or a model running on your own network. You can withhold chosen fields from the model per role, and a flight recorder shows exactly what was sent.
+- **A desk orb.** A small draggable assistant in the Desk, with a chat tab and a findings tab.
+
+## Requirements
+
+- Frappe v16 (Python 3.14).
+- ERPNext v16 is optional. Without it, only the tools and checks that need nothing beyond Frappe are available.
+
+## Install
 
 ```bash
 cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch version-16
-bench install-app nila_ai
+bench get-app $URL_OF_THIS_REPO --branch main
+bench --site your.site install-app nila_ai
+bench build --apps nila_ai
 ```
 
-### Contributing
+## Set up
 
-This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
+1. Open **Nila Settings** and tick **Enabled**. It is off by default.
+2. Create a **Nila Role Policy** per role: choose the tools and whether the role may stage drafts. Saving shows a warning when a role cannot read or create what a tool needs.
+3. Optional: add a **Nila Provider** if you want a model to handle questions the fast path cannot place. There is no default provider and no default key. Run the provider self-test before enabling it.
+4. Optional: in a role policy, list fields that must never be sent to a model.
+5. The checks run daily. A System Manager can also press **Run all checks now** on the Nila Check list.
+
+## Safe by design
+
+- Runs as the asking user. Frappe's own permissions always apply.
+- No delete, cancel, approve, submit or pay tools exist, and such requests are refused.
+- Staged drafts are hashed, expire, and can only be applied by the person who asked.
+- Tool results sent to a model are marked as untrusted data.
+- The only outbound network call is to the model provider you configure.
+
+## Known limits
+
+- Redaction removes fields by name per record type. It does not detect values inside free text.
+- What a person types into the chat goes to the model as typed, when a model is used.
+- The flight recorder keeps request bodies up to 60,000 characters.
+- Credit limit checks use the limit set on the Customer only.
+- Voice, shadow mode and chat-app adapters are not part of this version.
+
+## Support and privacy
+
+See [SUPPORT.md](SUPPORT.md) and [PRIVACY.md](PRIVACY.md).
+
+## Development
 
 ```bash
 cd apps/nila_ai
 pre-commit install
+bench build --apps nila_ai      # after changing public/js
+# run each test module on its own
+for m in test_phase1 test_phase2 test_phase4 test_llm test_policy_lint test_orb; do
+  bench --site your.site run-tests --module nila_ai.tests.$m
+done
 ```
 
-Pre-commit is configured to use the following tools for checking and formatting your code:
+The ERPNext tests need demo data: run `bench --site your.site execute nila_ai.tests.seed.run` once on a fresh test site.
 
-- ruff
-- eslint
-- prettier
-- pyupgrade
-### CI
+`bench start` watches and rebuilds the orb while you edit it. On a normal install, `bench update` rebuilds assets for you.
 
-This app can use GitHub Actions for CI. The following workflows are configured:
+## Licence
 
-- CI: Installs this app and runs unit tests on every push to `develop` branch.
-- Linters: Runs [Frappe Semgrep Rules](https://github.com/frappe/semgrep-rules) and [pip-audit](https://pypi.org/project/pip-audit/) on every pull request.
-
-
-### License
-
-mit
+MIT. See [license.txt](license.txt).

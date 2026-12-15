@@ -9,9 +9,10 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from nila_ai import api, proposals
-from nila_ai.findings import _REGISTRY, MAX_HITS, Check, Hit, engine, sync_checks
+from nila_ai.findings import engine
+from nila_ai.findings.registry import _REGISTRY, MAX_HITS, Check, Hit, sync_checks
 from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy, make_user, set_enabled
-from nila_ai.tools import NilaError, sync_registry
+from nila_ai.tools.registry import NilaError, sync_registry
 
 KEY = "t_dummy"
 HITS = {"items": []}  # what the dummy check currently "sees"
@@ -232,10 +233,7 @@ class TestDeliveredNotBilledFix(IntegrationTestCase):
 		self.prod = make_user("t.fix.prod@example.com", ["Manufacturing Manager", "Manufacturing User"])
 		make_policy("Accounts Manager", ["fix_delivered_not_billed"], mode="Draft")
 		make_policy("Manufacturing Manager", ["fix_delivered_not_billed"], mode="Draft")
-		import sys
-
-		sys.path.insert(0, "/home/s1dharth/Frappe/NilaAI/spikes")
-		import seed_demo as sd
+		from nila_ai.tests import seed as sd
 
 		customer = "T Fix Customer"
 		if not frappe.db.exists("Customer", customer):
