@@ -708,18 +708,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		async speak(text) {
 			if (!this.voiceCfg.enabled || this.muted || !text || !("speechSynthesis" in window))
 				return;
-			const voices = await this.voicesReady();
-			if (!voices.length) {
-				// Say so once instead of staying silent: this is a browser or device limit, not something Nila can fix.
-				if (!this.warnedNoVoice) {
-					this.warnedNoVoice = true;
-					this.addMsg(
-						"nila",
-						"I can't speak aloud here: this browser has no speech voices installed. You can still read my answers and use the microphone. On Linux, installing speech-dispatcher with espeak-ng may add voices; Chrome on Windows or macOS usually has them."
-					);
-				}
-				return;
-			}
+			await this.voicesReady(); // voices load late; with none we still try the browser's default voice
 			speechSynthesis.cancel();
 			const u = new SpeechSynthesisUtterance(
 				String(text).replace(/\s+/g, " ").slice(0, 300)
@@ -731,12 +720,25 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			} else u.lang = this.voiceCfg.lang;
 			u.pitch = 1.12; // a little higher and quicker reads as a young woman
 			u.rate = 1.04;
+			let started = false;
+			// If nothing starts, say so once instead of staying silent: it is a browser or device limit.
+			const watch = setTimeout(() => {
+				if (started || this.warnedNoVoice) return;
+				this.warnedNoVoice = true;
+				this.addMsg(
+					"nila",
+					"I can't speak aloud here: this browser did not start any speech. You can still read my answers and use the microphone. On Linux, speech-dispatcher with espeak-ng must be installed; Chrome on Windows or macOS usually has voices built in."
+				);
+			}, 3000);
 			u.onstart = () => {
+				started = true;
+				clearTimeout(watch);
 				this.speaking = true;
 				if (this.state !== "listening" && this.state !== "thinking")
 					this.setState("speaking");
 			};
 			const done = () => {
+				clearTimeout(watch);
 				this.speaking = false;
 				if (this.state === "speaking") this.idleState();
 			};
