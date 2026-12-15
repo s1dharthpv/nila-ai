@@ -15,12 +15,9 @@ def effective_mode(cfg: ProviderConfig) -> str:
 def _send(adapter, cfg: ProviderConfig, req: LLMRequest, mode: str) -> LLMResult:
 	use_json = mode == "json" and bool(req.tools)
 	wire_req = toolmode.to_json_mode(req) if use_json else req
-	data = http.post_json(
-		adapter.endpoint(cfg),
-		adapter.headers(cfg),
-		adapter.body(cfg, wire_req, native=not use_json),
-		req.timeout or cfg.timeout,
-	)
+	body = adapter.body(cfg, wire_req, native=not use_json)
+	req.wire = body
+	data = http.post_json(adapter.endpoint(cfg), adapter.headers(cfg), body, req.timeout or cfg.timeout)
 	result = adapter.parse(cfg, data)
 	if use_json:
 		result = toolmode.parse_reply(result)

@@ -11,7 +11,7 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import get_first_day, nowdate
 
 from nila_ai import settings
-from nila_ai.llm import chain
+from nila_ai.llm import chain, recorder, redact
 from nila_ai.llm.types import LLMError, LLMRequest, Message, ToolSpec
 from nila_ai.tools import NilaError, get_tool, validate_args
 
@@ -75,19 +75,23 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	except Exception:
 		frappe.log_error(title="Nila tool failed (model route)")
 		return _wrap({"error": "The tool failed."})
+	summary, sendable, withheld = redact.apply(out, policy.redactions)
+	state["withheld"].update(withheld)
 	steps.append(
 		{
 			"tool": call.name,
+			"title": tool.title,
 			"args": args,
 			"source": out.get("source"),
 			"filters": out.get("filters"),
 			"row_count": out.get("count"),
+			"withheld": withheld,
 		}
 	)
-	state["rows"] = out.get("rows", [])
+	state["rows"] = out.get("rows", [])  # the user sees their own data; only `sendable` goes to the model
 	if out.get("proposal"):
 		state["proposal"] = out["proposal"]
-	return _wrap({"summary": out["text"], "rows": out.get("rows", [])[:MAX_ROWS]})
+	return _wrap({"summary": summary, "rows": sendable[:MAX_ROWS]})
 
 
 def run(text: str, policy) -> dict:
@@ -106,13 +110,15 @@ def run(text: str, policy) -> dict:
 	specs = [ToolSpec(t.key, t.description, schema_for(t)) for t in tools.values()]
 	messages = [Message("user", text)]
 	max_steps = settings.get("max_tool_steps")
-	steps, state, final = [], {"rows": [], "proposal": None}, ""
+	steps, state, final = [], {"rows": [], "proposal": None, "withheld": set()}, ""
 
 	for round_ in range(max_steps + 1):
 		offer = specs if round_ < max_steps else []
+		request = LLMRequest(SYSTEM, messages, offer)
 		try:
-			result = chain.run(LLMRequest(SYSTEM, messages, offer), policy.locality, policy.provider)
+			result = chain.run(request, policy.locality, policy.provider)
 		except LLMError as e:
+			recorder.record(request, error=f"{e.kind}: {e}", withheld=state["withheld"])
 			return _outcome(
 				"Error",
 				"The model is not available right now. Please try again later.",
@@ -120,6 +126,7 @@ def run(text: str, policy) -> dict:
 				reason=f"{e.kind}",
 				steps=steps,
 			)
+		recorder.record(request, result=result, withheld=state["withheld"])
 		usage["provider"], usage["model"] = result.provider, result.model
 		usage["tokens_in"] += result.tokens_in
 		usage["tokens_out"] += result.tokens_out
@@ -170,5 +177,6 @@ def _outcome(status, text, usage, reason="", steps=None, rows=None, proposal=Non
 			"model": usage["model"],
 			"tokens_in": usage["tokens_in"],
 			"tokens_out": usage["tokens_out"],
+			"sent_to_model": True,
 		},
 	}

@@ -13,7 +13,8 @@
   "log_retention_days",
   "fast_path_enabled",
   "llm_enabled",
-  "monthly_token_cap"
+  "monthly_token_cap",
+  "record_model_calls"
  ],
  "fields": [
   {
@@ -64,6 +65,13 @@
    "fieldname": "monthly_token_cap",
    "fieldtype": "Int",
    "label": "Monthly token cap (0 = no cap)"
+  },
+  {
+   "default": "1",
+   "description": "Stores each request body so an admin can see exactly what left the site. Purged with the log retention period.",
+   "fieldname": "record_model_calls",
+   "fieldtype": "Check",
+   "label": "Record what is sent to models (flight recorder)"
   }
  ],
  "grid_page_length": 50,
@@ -71,7 +79,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-11 16:41:15.299166",
+ "modified": "2026-12-15 16:46:24.162238",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",

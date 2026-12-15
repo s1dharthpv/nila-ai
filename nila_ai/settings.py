@@ -11,6 +11,7 @@ DEFAULTS = {
 	"fast_path_enabled": 1,
 	"llm_enabled": 1,
 	"monthly_token_cap": 0,
+	"record_model_calls": 1,
 }
 
 

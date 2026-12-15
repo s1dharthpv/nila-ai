@@ -130,5 +130,7 @@ def handle(text: str) -> dict:
 			"source": out.get("source"),
 			"filters": out.get("filters"),
 			"row_count": out.get("count"),
+			"title": tool.title,
+			"sent_to_model": False,  # the fast path answers from the database and calls no model
 		},
 	)

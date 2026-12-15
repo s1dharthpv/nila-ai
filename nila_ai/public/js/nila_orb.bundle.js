@@ -85,6 +85,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 .finds{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .finds .empty{color:#5b6475;padding:8px 2px}
 .fc .meta{color:#5b6475;font-size:11px}
+.evtoggle{font:inherit;font-size:11px;color:#3b55d9;background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+.ev{border:1px solid #e3e7ee;border-radius:8px;padding:6px 8px;font-size:11px;color:#3a4150;background:#fafbfd;display:grid;gap:2px}
+.ev a.l{font-weight:600;color:#3b55d9}
 .fc .btns button:disabled{opacity:.6;cursor:default}
 @media (prefers-reduced-motion:reduce){.orb.snap{transition:none}}
 </style>
@@ -773,15 +776,76 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			}
 			return out;
 		}
-		sourceLine(receipt) {
-			if (!receipt || !receipt.source || receipt.source === "Nila Proposal") return null;
-			const d = document.createElement("div");
-			d.className = "src";
-			d.textContent =
-				"Source: " +
-				receipt.source +
-				(receipt.row_count != null ? " · " + receipt.row_count + " row(s)" : "");
-			return d;
+		/* Evidence drawer: where an answer came from, what was asked of the database, and whether any model saw data. */
+		evidence(r) {
+			const rc = r.receipt;
+			if (!rc) return null;
+			const steps = (rc.steps || [rc]).filter((st) => st && st.tool && !st.refused);
+			if (!steps.length && !rc.sent_to_model) return null;
+			const wrap = document.createElement("div");
+			const toggle = document.createElement("button");
+			toggle.type = "button";
+			toggle.className = "evtoggle";
+			toggle.textContent = "Evidence";
+			toggle.setAttribute("aria-expanded", "false");
+			const box = document.createElement("div");
+			box.className = "ev";
+			box.hidden = true;
+			const line = (label, value) => {
+				const d = document.createElement("div");
+				d.className = "evl";
+				const b = document.createElement("b");
+				b.textContent = label + " ";
+				d.append(b, document.createTextNode(value));
+				box.appendChild(d);
+				return d;
+			};
+			line(
+				"Model:",
+				rc.sent_to_model
+					? "A model helped (" +
+							[rc.provider, rc.model].filter(Boolean).join(" / ") +
+							"), " +
+							(rc.tokens_in || 0) +
+							" tokens in, " +
+							(rc.tokens_out || 0) +
+							" out."
+					: "None. This was answered straight from your database."
+			);
+			steps.forEach((st) => {
+				line("Tool:", st.title || st.tool);
+				const args = Object.entries(st.args || {})
+					.map(([k, v]) => k + "=" + v)
+					.join(", ");
+				if (args) line("Arguments:", args);
+				if (st.source)
+					line(
+						"Source:",
+						st.source + (st.row_count != null ? " · " + st.row_count + " row(s)" : "")
+					);
+				const filters = (st.filters || [])
+					.map((f) => (Array.isArray(f) ? f.join(" ") : String(f)))
+					.join("; ");
+				if (filters) line("Filters:", filters);
+				if (st.withheld && st.withheld.length)
+					line("Withheld from the model:", st.withheld.join(", "));
+			});
+			const src = steps.length ? steps[steps.length - 1].source : null;
+			const rows = (r.rows || []).filter((x) => x && x.name);
+			if (src && src !== "Nila Proposal" && rows.length) {
+				const d = line("Records:", "");
+				rows.slice(0, 8).forEach((x, i) => {
+					if (i) d.append(", ");
+					d.appendChild(this.link(src, x.name));
+				});
+			}
+			toggle.addEventListener("click", () => {
+				box.hidden = !box.hidden;
+				toggle.setAttribute("aria-expanded", String(!box.hidden));
+				if (!box.hidden) this.msgs.scrollTop = this.msgs.scrollHeight;
+			});
+			wrap.append(toggle, box);
+			return wrap;
 		}
 		errText(err) {
 			try {
@@ -868,8 +932,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				const r = (await this.call("ask", { text })).message || {};
 				const nodes = this.rowCards(r.rows || [], r.receipt && r.receipt.source);
 				if (r.proposal_card) nodes.push(this.proposalCard(r.proposal_card));
-				const src = this.sourceLine(r.receipt);
-				if (src) nodes.push(src);
+				const ev = this.evidence(r);
+				if (ev) nodes.push(ev);
 				this.addMsg("nila", r.text || "I have nothing to add.", nodes);
 			} catch (e) {
 				this.addMsg("nila", this.errText(e));

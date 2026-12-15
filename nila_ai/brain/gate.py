@@ -27,6 +27,9 @@ class Policy:
 	daily_cap: int = 0
 	locality: str = "Any"  # "Local only" keeps this user's questions on models on your own network
 	provider: str = ""  # preferred Nila Provider, optional
+	redactions: dict = field(
+		default_factory=dict
+	)  # record type ("*" = any) -> field names never sent to a model
 
 
 def resolve_policy(user: str):
@@ -48,6 +51,8 @@ def resolve_policy(user: str):
 		policy.voice = policy.voice or bool(doc.voice_enabled)
 		if doc.allowed_locality == "Local only":
 			policy.locality = "Local only"  # the most restrictive policy wins
+		for rule in doc.get("model_redactions") or []:
+			policy.redactions.setdefault(rule.source_doctype or "*", set()).add(rule.field_name)
 		if doc.provider and not policy.provider:
 			policy.provider = doc.provider
 		caps.append(cint(doc.daily_cap) or settings.get("default_daily_cap"))

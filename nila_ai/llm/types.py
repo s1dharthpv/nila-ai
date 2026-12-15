@@ -47,6 +47,7 @@ class LLMRequest:
 	max_output_tokens: int = 700
 	temperature: float = 0.0
 	timeout: int = 0  # 0 uses the provider's own timeout
+	wire: dict | None = None  # the request body actually sent, set by the client for the flight recorder
 
 
 @dataclass

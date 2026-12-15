@@ -15,7 +15,9 @@
   "daily_cap",
   "tools",
   "provider",
-  "allowed_locality"
+  "allowed_locality",
+  "redaction_section",
+  "model_redactions"
  ],
  "fields": [
   {
@@ -74,13 +76,24 @@
    "fieldtype": "Select",
    "label": "Allowed model locality",
    "options": "Any\nLocal only"
+  },
+  {
+   "fieldname": "redaction_section",
+   "fieldtype": "Section Break",
+   "label": "Withhold from the model"
+  },
+  {
+   "fieldname": "model_redactions",
+   "fieldtype": "Table",
+   "label": "Fields never sent to a model",
+   "options": "Nila Field Rule"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-11 16:41:15.432138",
+ "modified": "2026-12-15 16:46:23.576686",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Role Policy",

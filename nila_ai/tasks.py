@@ -23,6 +23,8 @@ def purge_logs():
 	days = settings.get("log_retention_days")
 	table = frappe.qb.DocType("Nila Log")
 	frappe.qb.from_(table).delete().where(table.creation < add_days(nowdate(), -days)).run()
+	calls = frappe.qb.DocType("Nila Model Call")
+	frappe.qb.from_(calls).delete().where(calls.creation < add_days(nowdate(), -days)).run()
 
 
 def run_checks():
