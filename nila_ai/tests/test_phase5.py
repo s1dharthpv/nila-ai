@@ -271,17 +271,18 @@ class TestCaps(ModelRouteCase):
 
 		def endless(request, locality="Any", preferred=""):
 			seen.append(request)
-			return result(calls=[ToolCall(f"c{len(seen)}", "my_todos", {})])
+			return result(calls=[ToolCall(f"c{len(seen)}", "my_todos", {"limit": len(seen)})])
 
 		reply = self.ask(endless)
 		self.assertEqual(len(seen), 3)  # max_tool_steps rounds with tools, plus one last without
 		self.assertEqual(seen[-1].tools, [])
-		self.assertIn("could not finish", reply["text"])
+		# No final answer ever came, so the person gets the tool's own plain answer.
+		self.assertIn("to-do", reply["text"].lower())
 
 	def test_one_reply_cannot_fan_out_into_many_tool_calls(self):
 		def fan_out(request, locality="Any", preferred=""):
 			if request.messages[-1].role == "user":
-				return result(calls=[ToolCall(f"c{i}", "my_todos", {}) for i in range(10)])
+				return result(calls=[ToolCall(f"c{i}", "my_todos", {"limit": i + 1}) for i in range(10)])
 			return result("Done.")
 
 		reply = self.ask(fan_out)

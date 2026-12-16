@@ -72,6 +72,13 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	if not call.valid:
 		return _wrap({"error": "The tool arguments were not a valid JSON object."})
 	tool = tools[call.name]
+	call_key = (call.name, json.dumps(call.arguments, sort_keys=True, default=str))
+	if call_key in state["seen"]:
+		# Small models sometimes ask for the same data again instead of answering. Do not run it twice: make the
+		# next round answer-only.
+		state["force_answer"] = True
+		return _wrap({"note": "You already have this result. Answer the user's question with it now."})
+	state["seen"].add(call_key)
 	if tool.risk == DRAFT and state["tainted"]:
 		# Once records have been read, text inside them could be steering the model. A draft must be asked for
 		# directly, before any data is read, so injected text can never stage one.
@@ -115,6 +122,9 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 			"withheld": withheld,
 		}
 	)
+	state["summary"] = (
+		out.get("text") or ""
+	)  # the tool's own plain answer, shown to the person if the model gives none
 	state["rows"] = out.get("rows", [])  # the user sees their own data; only `sendable` goes to the model
 	if out.get("proposal"):
 		state["proposal"] = out["proposal"]
@@ -148,7 +158,16 @@ def run(text: str, policy) -> dict:
 	max_steps = settings.get("max_tool_steps")
 	steps, state, final = (
 		[],
-		{"rows": [], "proposal": None, "withheld": set(), "tainted": False, "confirmation": None},
+		{
+			"rows": [],
+			"proposal": None,
+			"withheld": set(),
+			"tainted": False,
+			"confirmation": None,
+			"seen": set(),
+			"summary": "",
+			"force_answer": False,
+		},
 		"",
 	)
 	budget = settings.get("max_tokens_per_request")
@@ -156,7 +175,7 @@ def run(text: str, policy) -> dict:
 	for round_ in range(max_steps + 1):
 		offer = (
 			[s for s in specs if not (state["tainted"] and tools[s.name].risk == DRAFT)]
-			if round_ < max_steps
+			if round_ < max_steps and not state["force_answer"]
 			else []
 		)
 		request = LLMRequest(SYSTEM, messages, offer)
@@ -210,12 +229,15 @@ def run(text: str, policy) -> dict:
 			)
 	else:
 		final = ""
-	if not final:
-		final = "I could not finish that. Try a narrower question."
+	no_answer = not final
+	if no_answer:
+		# Degrade to the tool's own plain answer rather than to nothing.
+		final = state["summary"] or "I could not finish that. Try a narrower question."
 	return _outcome(
 		"OK",
 		final,
 		usage,
+		reason="model gave no answer" if no_answer else "",
 		steps=steps,
 		rows=state["rows"],
 		proposal=state["proposal"],
