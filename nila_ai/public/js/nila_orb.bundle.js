@@ -486,6 +486,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				enabled: !!(config && config.voice),
 				lang: (config && config.voice_language) || "en-IN",
 				name: (config && config.voice_name) || "",
+				server: !!(config && config.voice_server),
 			};
 			this.SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 			this.micBtn.hidden = this.spkBtn.hidden = !this.voiceCfg.enabled;
@@ -528,7 +529,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.spkBtn.addEventListener("click", () => {
 				this.muted = !this.muted;
 				this.spkBtn.setAttribute("aria-pressed", String(!this.muted));
-				if (this.muted && "speechSynthesis" in window) speechSynthesis.cancel();
+				if (this.muted) this.stopSpeech();
 				else this.speak("Voice is on.");
 				try {
 					localStorage.setItem("nila-voice-muted", this.muted ? "1" : "0");
@@ -551,7 +552,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		startListening() {
 			if (!this.SR || this.rec || this.busy) return;
-			if ("speechSynthesis" in window) speechSynthesis.cancel();
+			this.stopSpeech();
 			const rec = new this.SR();
 			rec.lang = this.voiceCfg.lang;
 			rec.interimResults = true;
@@ -705,9 +706,48 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				setTimeout(finish, 1500);
 			});
 		}
+		/* Stop whatever Nila is saying, from the server voice or the browser's. */
+		stopSpeech() {
+			if ("speechSynthesis" in window) speechSynthesis.cancel();
+			if (this.audioEl) {
+				this.audioEl.onended = this.audioEl.onerror = null;
+				this.audioEl.pause();
+				this.audioEl = null;
+				this.speaking = false;
+			}
+		}
+		/* The server voice: audio generated from her reply text, the same in every browser. Returns false to fall back. */
+		async speakFromServer(text) {
+			try {
+				const r = (await this.call("speak", { text })).message;
+				if (!r || r.mode !== "server" || !r.audio) return false;
+				this.stopSpeech();
+				const a = new Audio("data:" + r.mime + ";base64," + r.audio);
+				this.audioEl = a;
+				const done = () => {
+					if (this.audioEl === a) this.audioEl = null;
+					this.speaking = false;
+					if (this.state === "speaking") this.idleState();
+				};
+				a.onended = done;
+				a.onerror = done;
+				this.speaking = true;
+				if (this.state !== "listening" && this.state !== "thinking")
+					this.setState("speaking");
+				await a.play(); // refused before the first click, or on a broken clip: the caller falls back
+				return true;
+			} catch (e) {
+				this.speaking = false;
+				return false;
+			}
+		}
 		async speak(text) {
-			if (!this.voiceCfg.enabled || this.muted || !text || !("speechSynthesis" in window))
-				return;
+			if (!this.voiceCfg.enabled || this.muted || !text) return;
+			if (this.voiceCfg.server && (await this.speakFromServer(text))) return;
+			return this.speakInBrowser(text);
+		}
+		async speakInBrowser(text) {
+			if (!("speechSynthesis" in window)) return;
 			await this.voicesReady(); // voices load late; with none we still try the browser's default voice
 			speechSynthesis.cancel();
 			const u = new SpeechSynthesisUtterance(

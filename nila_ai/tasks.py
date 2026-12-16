@@ -31,6 +31,9 @@ def purge_logs():
 	days = settings.get("log_retention_days")
 	table = frappe.qb.DocType("Nila Log")
 	frappe.qb.from_(table).delete().where(table.creation < add_days(nowdate(), -days)).run()
+	from nila_ai import tts
+
+	tts.purge_clips()
 	spoken = frappe.qb.DocType("Nila Voice Confirmation")
 	frappe.qb.from_(spoken).delete().where(spoken.creation < add_days(nowdate(), -days)).run()
 	calls = frappe.qb.DocType("Nila Model Call")

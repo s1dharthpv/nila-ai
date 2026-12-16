@@ -80,7 +80,11 @@ def resolve_policy(user: str):
 def within_cap(policy: Policy) -> bool:
 	if policy.daily_cap <= 0:
 		return True
-	used = frappe.db.count("Nila Log", {"user": policy.user, "creation": [">=", get_datetime(today())]})
+	# Speaking a reply is not a new request, so Speech rows do not count against the daily cap.
+	used = frappe.db.count(
+		"Nila Log",
+		{"user": policy.user, "route": ["!=", "Speech"], "creation": [">=", get_datetime(today())]},
+	)
 	return used < policy.daily_cap
 
 

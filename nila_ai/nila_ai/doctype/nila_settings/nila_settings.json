@@ -24,7 +24,16 @@
   "voice_language",
   "voice_name",
   "raven_bot_section",
-  "raven_bot"
+  "raven_bot",
+  "tts_section",
+  "tts_enabled",
+  "tts_base_url",
+  "tts_model",
+  "tts_voice",
+  "tts_api_key",
+  "tts_format",
+  "tts_locality",
+  "tts_monthly_char_cap"
  ],
  "fields": [
   {
@@ -144,6 +153,62 @@
    "fieldname": "raven_bot",
    "fieldtype": "Data",
    "label": "Raven bot name"
+  },
+  {
+   "description": "Gives Nila one fixed voice in every browser. Her replies are sent to this endpoint as text and played back as audio. Empty or switched off: each browser's own voice is used.",
+   "fieldname": "tts_section",
+   "fieldtype": "Section Break",
+   "label": "Server-side voice (optional)"
+  },
+  {
+   "default": "0",
+   "fieldname": "tts_enabled",
+   "fieldtype": "Check",
+   "label": "Use a server-side voice"
+  },
+  {
+   "description": "For example https://api.example.com/v1. Nila posts to /audio/speech (the OpenAI-style speech endpoint, which many hosted and self-hosted servers offer).",
+   "fieldname": "tts_base_url",
+   "fieldtype": "Data",
+   "label": "Base URL"
+  },
+  {
+   "description": "Exactly as the provider spells it.",
+   "fieldname": "tts_model",
+   "fieldtype": "Data",
+   "label": "Model"
+  },
+  {
+   "description": "The provider's voice name or id.",
+   "fieldname": "tts_voice",
+   "fieldtype": "Data",
+   "label": "Voice"
+  },
+  {
+   "fieldname": "tts_api_key",
+   "fieldtype": "Password",
+   "label": "API key"
+  },
+  {
+   "default": "mp3",
+   "fieldname": "tts_format",
+   "fieldtype": "Select",
+   "label": "Audio format",
+   "options": "mp3\nopus\nwav\naac\nflac"
+  },
+  {
+   "default": "Cloud",
+   "description": "Local means a server on your own network (private addresses allowed). Roles limited to local models, or with fields withheld from models, only use a Local voice.",
+   "fieldname": "tts_locality",
+   "fieldtype": "Select",
+   "label": "Where it runs",
+   "options": "Cloud\nLocal"
+  },
+  {
+   "default": "0",
+   "fieldname": "tts_monthly_char_cap",
+   "fieldtype": "Int",
+   "label": "Monthly character cap (0 = no cap)"
   }
  ],
  "grid_page_length": 50,
@@ -151,7 +216,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 17:53:14.448746",
+ "modified": "2026-12-16 11:45:04.690939",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",

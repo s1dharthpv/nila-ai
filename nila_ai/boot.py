@@ -2,7 +2,7 @@
 
 import frappe
 
-from nila_ai import settings
+from nila_ai import settings, tts
 from nila_ai.brain import gate
 
 # One suggestion per tool, shown only when the user's policy includes that tool.
@@ -33,5 +33,6 @@ def extend_bootinfo(bootinfo):
 		"voice": bool(policy.voice),
 		"voice_language": settings.get_text("voice_language"),
 		"voice_name": settings.get_text("voice_name"),
+		"voice_server": bool(policy.voice and tts.configured()),
 		"chips": chips,
 	}

@@ -20,6 +20,7 @@ An assistant for ERPNext that works inside your rules.
 - Redaction works by field name per record type, not by value.
 - What a person types goes to the model as typed when a model is used.
 - Credit limit checks use the limit set on the Customer only.
-- Voice is English only; the voice you hear depends on the device.
+- Voice is English only. Without a server voice (below) the voice you hear depends on the browser and device.
+- Server voice (optional): the administrator can point Nila at an OpenAI-style speech endpoint so she has one fixed voice in every browser. Her reply text, up to 400 characters, is sent to that endpoint. Roles limited to local models or with fields withheld from models only use a Local voice. If it is off or fails, the browser voice is used. Tested against a stand-in server and in Chrome; no real provider has been tried. Listening is still the browser's own recognition.
 - Raven: tested against Raven 3.2 on Frappe v16 in CI (direct messages, replies, document cards). Other Raven versions are untested.
 - Voice: the speech engines are your browser's. Recognition accuracy with real voices and accents, and how the spoken voice sounds on your device, have not been measured.

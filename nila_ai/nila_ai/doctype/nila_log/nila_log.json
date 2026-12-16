@@ -20,7 +20,8 @@
   "tokens_in",
   "tokens_out",
   "cost",
-  "via_voice"
+  "via_voice",
+  "chars"
  ],
  "fields": [
   {
@@ -36,7 +37,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Route",
-   "options": "Fast\nRefused\nNo match\nLLM",
+   "options": "Fast\nRefused\nNo match\nLLM\nSpeech",
    "read_only": 1
   },
   {
@@ -108,13 +109,19 @@
    "fieldtype": "Check",
    "label": "Spoken",
    "read_only": 1
+  },
+  {
+   "fieldname": "chars",
+   "fieldtype": "Int",
+   "label": "Characters spoken",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 17:38:31.370250",
+ "modified": "2026-12-16 11:45:05.149585",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Log",

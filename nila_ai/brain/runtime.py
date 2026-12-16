@@ -19,7 +19,7 @@ NO_MATCH = (
 )
 
 
-def write_log(user, text, route, status, tool=None, reason="", started=None, usage=None):
+def write_log(user, text, route, status, tool=None, reason="", started=None, usage=None, chars=0):
 	"""Append one audit row. A logging failure never breaks the request."""
 	try:
 		frappe.get_doc(
@@ -38,6 +38,7 @@ def write_log(user, text, route, status, tool=None, reason="", started=None, usa
 				"tokens_out": (usage or {}).get("tokens_out", 0),
 				"cost": (usage or {}).get("cost", 0),
 				"via_voice": 1 if frappe.flags.get("nila_voice") else 0,
+				"chars": chars,
 			}
 		).insert(ignore_permissions=True)
 	except Exception:

@@ -17,5 +17,30 @@ frappe.ui.form.on("Nila Settings", {
 					})
 			);
 		}).addClass("btn-danger");
+
+		frm.add_custom_button(__("Test voice"), () => {
+			frappe.call({
+				method: "nila_ai.api.test_voice",
+				type: "POST",
+				freeze: true,
+				freeze_message: __("Asking the voice service..."),
+				callback(r) {
+					const m = r.message || {};
+					if (m.mode !== "server") {
+						frappe.msgprint(
+							m.reason || __("No server voice is set up. Save the settings first.")
+						);
+						return;
+					}
+					new Audio("data:" + m.mime + ";base64," + m.audio).play().catch(() => {
+						frappe.msgprint(
+							__(
+								"The voice service answered, but the browser would not play the sound."
+							)
+						);
+					});
+				},
+			});
+		});
 	},
 });

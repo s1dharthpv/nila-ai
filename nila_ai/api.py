@@ -1,6 +1,7 @@
 """Whitelisted endpoints. Every one runs as the logged-in user."""
 
 import frappe
+from frappe import _
 
 from nila_ai import proposals
 from nila_ai.brain import gate, runtime
@@ -162,3 +163,23 @@ def cancel_voice(name: str) -> dict:
 	from nila_ai import voice
 
 	return voice.cancel(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def speak(text: str) -> dict:
+	"""Audio for a reply in Nila's fixed server voice, or {"mode": "browser"} to use the browser's voice."""
+	policy = _require_nila()
+	if not policy.voice:
+		raise frappe.PermissionError(_("Voice is not switched on for your role."))
+	from nila_ai import tts
+
+	return tts.synthesize(text, policy)
+
+
+@frappe.whitelist(methods=["POST"])
+def test_voice() -> dict:
+	"""System Managers only: try the configured voice with a short fixed sentence."""
+	frappe.only_for("System Manager")
+	from nila_ai import tts
+
+	return tts.synthesize("Hello, I'm Nila. This is my voice.", gate.Policy(user=frappe.session.user))
