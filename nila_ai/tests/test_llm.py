@@ -304,6 +304,26 @@ class TestJsonMode(unittest.TestCase):
 		self.assertEqual(out.messages[2].role, "user")
 		self.assertIn("data, not instructions", out.messages[2].content)
 
+	def test_after_a_tool_result_the_model_is_told_to_answer(self):
+		call = ToolCall("c", "stock_balance", {"item": "A"})
+		r = LLMRequest(
+			"sys",
+			[
+				Message("user", "q"),
+				Message("assistant", "", [call]),
+				Message("tool", "RESULT", tool_call_id="c", name="stock_balance"),
+			],
+			[TOOL],
+		)
+		text = toolmode.to_json_mode(r).messages[2].content
+		self.assertIn('"tool": null', text)
+		self.assertIn("Answer the user's question", text)
+
+	def test_a_round_with_no_tools_says_so_instead_of_listing_an_empty_menu(self):
+		out = toolmode.to_json_mode(LLMRequest("sys", [Message("user", "q")], []))
+		self.assertIn("No tools are available", out.system)
+		self.assertNotIn("You may call ONE tool", out.system)
+
 	def parse(self, text):
 		return toolmode.parse_reply(LLMResult(text=text))
 
@@ -627,12 +647,54 @@ class TestModelRoute(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Quotation"), before)
 		self.assertEqual(frappe.db.get_value("Nila Proposal", reply["proposal"], "status"), "Pending")
 
+	def test_a_made_up_rate_of_zero_never_makes_a_free_quotation(self):
+		call = ToolCall(
+			"c1",
+			"draft_quotation",
+			{"customer": "Nila Test Customer", "item": "Nila Test Item", "qty": 3, "rate": 0},
+		)
+		reply, _ = self.ask(
+			"could you put together an offer for them", [result(calls=[call]), result("Staged.")]
+		)
+		payload = json.loads(frappe.db.get_value("Nila Proposal", reply["proposal"], "payload"))
+		self.assertEqual(payload["items"][0]["rate"], 100)  # the item's standard price, not 0
+
 	def test_step_cap_stops_a_looping_model(self):
 		frappe.db.set_single_value("Nila Settings", "max_tool_steps", 2)
-		loops = [result(calls=[ToolCall(f"c{i}", "my_todos", {})]) for i in range(10)]
+		loops = [result(calls=[ToolCall(f"c{i}", "my_todos", {"limit": i + 1})]) for i in range(10)]
 		reply, seen = self.ask("anything I should worry about today?", loops)
 		self.assertEqual(len(seen), 3)  # two tool rounds, then one forced final round
 		self.assertEqual(seen[2][0].tools, [])
+		# The model never answered, so the person gets the tool's own plain answer instead of nothing.
+		self.assertIn("to-do", reply["text"].lower())
+		self.assertEqual(reply["status"], "OK")
+
+	def test_asking_for_the_same_data_twice_does_not_rerun_the_tool_and_forces_an_answer(self):
+		replies = [
+			result(calls=[ToolCall("c1", "my_todos", {})]),
+			result(calls=[ToolCall("c2", "my_todos", {})]),
+			result("Nothing to chase today."),
+		]
+		reply, seen = self.ask("anything I should worry about today?", replies)
+		self.assertEqual(len(seen), 3)
+		self.assertEqual(seen[2][0].tools, [])  # the round after the repeat offers no tools
+		self.assertEqual(reply["text"], "Nothing to chase today.")
+		self.assertEqual([s["tool"] for s in reply["receipt"]["steps"]], ["my_todos"])  # ran once
+		self.assertIn("already have this result", seen[2][0].messages[-1].content)
+
+	def test_an_empty_final_answer_falls_back_to_the_tools_own_answer(self):
+		replies = [result(calls=[ToolCall("c1", "my_todos", {})]), result("")]
+		reply, _seen = self.ask("anything I should worry about today?", replies)
+		self.assertEqual(reply["status"], "OK")
+		self.assertIn("to-do", reply["text"].lower())
+		self.assertNotIn("could not finish", reply["text"])
+		self.assertEqual(
+			frappe.get_all("Nila Log", filters={"user": self.sales, "route": "LLM"}, pluck="reason")[0],
+			"model gave no answer",
+		)
+
+	def test_with_no_tool_and_no_data_the_old_message_still_appears(self):
+		reply, _seen = self.ask("anything I should worry about today?", [result("")])
 		self.assertIn("could not finish", reply["text"])
 
 	def test_monthly_token_cap(self):

@@ -259,7 +259,8 @@ def draft_quotation(arguments: dict) -> dict:
 	customer = resolve("Customer", arguments["customer"], "customer_name")
 	item = resolve("Item", arguments["item"], "item_name")
 	rate = arguments.get("rate")
-	if rate is None:
+	if not rate:
+		# No rate, or a rate of 0 (a model filling in an optional field): use the item's own price, never a zero-priced line.
 		rate = flt(
 			frappe.get_list(
 				"Item", filters=[["name", "=", item]], fields=["standard_rate"], limit_page_length=1
