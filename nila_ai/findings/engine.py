@@ -162,8 +162,13 @@ def can_see(user: str, finding: dict, registry: dict | None = None) -> bool:
 	if not check:
 		return False
 	for doctype in check.read_doctypes:
-		if not frappe.has_permission(doctype, "read", user=user):
-			return False
+		try:
+			if not frappe.has_permission(doctype, "read", user=user):
+				return False
+		except frappe.DoesNotExistError:
+			return (
+				False  # a doctype this check names is not on this site (for example an app was uninstalled)
+			)
 	if finding.get("ref_doctype") and finding.get("ref_name"):
 		try:
 			return bool(frappe.has_permission(finding["ref_doctype"], "read", finding["ref_name"], user=user))

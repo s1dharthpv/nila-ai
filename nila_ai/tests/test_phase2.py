@@ -17,6 +17,7 @@ from nila_ai.tools.registry import NilaError, sync_registry
 # ERPNext's roles when ERPNext is installed, core Frappe roles otherwise (the tests that need Sales Invoice are skipped without it).
 ALLOWED_ROLE = "Accounts Manager" if HAS_ERPNEXT else "Website Manager"
 DENIED_ROLE = "Manufacturing User" if HAS_ERPNEXT else "Newsletter Manager"
+NOBODY_ROLE = "Website Manager" if HAS_ERPNEXT else "Report Manager"  # a role with no Nila policy
 KEY = "t_dummy"
 HITS = {"items": []}  # what the dummy check currently "sees"
 
@@ -202,7 +203,7 @@ class TestFindingVisibility(IntegrationTestCase):
 		self.assertEqual(status_of("a@x.com"), "Open")
 
 	def test_someone_without_a_nila_policy_gets_nothing(self):
-		nobody = make_user("t.fin.nobody@example.com", ["Website Manager"])
+		nobody = make_user("t.fin.nobody@example.com", [NOBODY_ROLE])
 		with self.assertRaises(frappe.PermissionError):
 			self.as_user(nobody, api.my_findings)
 
@@ -214,6 +215,12 @@ class TestFindingVisibility(IntegrationTestCase):
 		self.assertEqual(status_of("a@x.com"), "Snoozed")
 		with self.assertRaises(NilaError):
 			self.as_user(self.allowed, api.snooze_finding, fkey("a@x.com"), 0)
+
+	def test_a_check_naming_a_missing_doctype_hides_its_findings_instead_of_crashing(self):
+		with patch.dict(_REGISTRY, {KEY: dummy_check(read_doctypes=("Nila Doctype That Does Not Exist",))}):
+			self.assertEqual(
+				[r for r in self.as_user(self.allowed, api.my_findings) if r["check"] == KEY], []
+			)
 
 	def test_only_system_managers_can_run_checks_on_demand(self):
 		with self.assertRaises(frappe.PermissionError):
