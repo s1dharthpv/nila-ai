@@ -6,7 +6,7 @@ Nila AI runs inside your own Frappe site. This page says plainly what data moves
 
 ## What the publisher receives
 
-Nothing. The app has no telemetry, no analytics, no licence check and no call back to the publisher. The only outbound network request it makes is to the model provider that your administrator configures.
+Nothing. The app has no telemetry, no analytics, no licence check and no call back to the publisher. The only outbound network requests it makes are to the model provider, and to the speech service if the optional server voice is set up, both configured by your administrator.
 
 ## When a model is used
 
@@ -29,6 +29,10 @@ What the provider does with that data is governed by the provider's own terms. C
 - **API keys** are stored in an encrypted Password field of the Nila Provider record.
 
 Logs and flight recordings are deleted automatically after the log retention period in Nila Settings (90 days by default). Deleting a record in Desk removes it from your site.
+
+## Server voice (optional)
+
+Off by default. If an administrator sets up a server voice, the text of Nila's reply (cut to 400 characters, never record rows) is sent to the speech endpoint they chose, and the audio comes back and is played in the browser. The audio is cached on your site for 14 days. A role limited to local models, or with fields withheld from models, only uses a server voice marked Local. Each request is logged (text and length, never the key). What the speech service does with the text is governed by its own terms.
 
 ## Voice
 

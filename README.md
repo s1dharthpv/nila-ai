@@ -11,8 +11,26 @@ An assistant for ERPNext that is governed by your own rules. Each role gets only
 - **Raven chat (optional).** If you use Raven, people can message Nila in a direct message and she answers in the same conversation. She never posts in channels, answers as the person who wrote to her, and can stage a draft but applying one happens in Desk. Needs a bot you create in Raven.
 - **Findings.** A daily set of read-only checks looks for things that look wrong (delivered but not billed, overdue invoices, credit limit breaches, unallocated payments, negative stock, drafts left behind, late deliveries). A finding closes by itself once the condition is gone. People only see findings for records they are allowed to read.
 - **Receipts.** Each answer has an Evidence drawer: the tool, its arguments, the source, the filters, the records, and whether a model was used.
-- **Your choice of model, or none.** Common questions are answered straight from the database with no model. For the rest you can connect any OpenAI-compatible endpoint, Claude, or a model running on your own network. You can withhold chosen fields from the model per role, and a flight recorder shows exactly what was sent.
+- **Your choice of model, or none.** Nila ships without a model. Eleven fixed commands (below) are answered straight from the database with no model. Open-ended questions need a model that your administrator connects in a Nila Provider record: any OpenAI-compatible endpoint, Claude, or a model running on your own network. Without one, Nila says she has no match for them. You can withhold chosen fields from the model per role, and a flight recorder shows exactly what was sent.
 - **A desk orb.** A small draggable assistant in the Desk, with a chat tab and a findings tab.
+
+## Fixed commands (no model needed)
+
+| You say (trigger words) | Nila does |
+|---|---|
+| my to-dos, approvals, my tasks | Lists your to-dos |
+| draft or create a quotation for a customer, an item and a quantity | Stages a quotation draft (asks for anything missing) |
+| owe, outstanding, balance, receivable, with a customer | Shows what the customer owes |
+| overdue or unpaid, optionally a number of days and a customer | Lists unpaid invoices |
+| stock, inventory, on hand, with an item | Shows the stock balance |
+| unallocated, not allocated, unapplied | Lists unallocated payments |
+| quotation or quote, optionally expiring and a customer | Lists open quotations |
+| work orders, production orders | Lists open work orders |
+| purchase orders, pending receipts, to receive | Lists pending purchase orders |
+| sales orders, orders, optionally a customer | Lists open sales orders |
+| find, search or look up an item | Looks items up |
+
+Names must match records the person may read. Words such as delete, cancel, approve, reject, submit and pay are always refused, with or without a model. The daily findings checks need no model either.
 
 ## Requirements
 
