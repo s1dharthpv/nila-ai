@@ -21,4 +21,5 @@ An assistant for ERPNext that works inside your rules.
 - What a person types goes to the model as typed when a model is used.
 - Credit limit checks use the limit set on the Customer only.
 - Voice is English only; the voice you hear depends on the device.
-- The Raven adapter was written against Raven's published source and has not yet been run against a live Raven.
+- Raven: tested against Raven 3.2 on Frappe v16 in CI (direct messages, replies, document cards). Other Raven versions are untested.
+- Voice: the speech engines are your browser's. Recognition accuracy with real voices and accents, and how the spoken voice sounds on your device, have not been measured.
