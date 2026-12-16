@@ -107,8 +107,13 @@ def _handle(text: str, voice: bool) -> dict:
 		return _reply("Refused", "Refused", gate.BLOCKED_MESSAGE)
 
 	found = fastpath.route(text) if settings.get("fast_path_enabled") else None
+	model_ready = bool(settings.get("llm_enabled") and chain.has_provider(policy.locality))
+	if found is not None and found.partial and model_ready:
+		found = (
+			None  # two questions in one: a model can answer both, the fast path would answer only the first
+		)
 	if found is None:
-		if settings.get("llm_enabled") and chain.has_provider(policy.locality):
+		if model_ready:
 			return _model_route(user, text, policy, started)
 		write_log(user, text, "No match", "OK", started=started)
 		return _reply("No match", "OK", NO_MATCH)
@@ -141,10 +146,13 @@ def _handle(text: str, voice: bool) -> dict:
 		return _reply("Fast", "Error", _("Something went wrong. It has been logged."), tool=found.tool)
 
 	write_log(user, text, "Fast", "OK", tool=found.tool, started=started)
+	answer = out["text"]
+	if found.partial:
+		answer += " " + _("That answers one part of your question. Ask the other part separately.")
 	return _reply(
 		"Fast",
 		"OK",
-		out["text"],
+		answer,
 		tool=found.tool,
 		rows=out.get("rows", []),
 		proposal=out.get("proposal"),

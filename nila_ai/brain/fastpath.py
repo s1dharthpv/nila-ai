@@ -14,6 +14,7 @@ class Route:
 	tool: str | None = None
 	args: dict = field(default_factory=dict)
 	clarify: str | None = None
+	partial: bool = False  # the text also matched a different command, so this answer covers only part of it
 
 
 def find_entity(text: str, doctype: str, title_field: str) -> str | None:
@@ -151,9 +152,21 @@ RULES = [
 
 
 def route(text: str) -> Route | None:
+	"""The first command that fits. If a different command also fits (a question with two parts), the route is marked
+	partial so the caller can hand the whole question to a model instead of silently answering half of it."""
 	t = text.lower().strip()
+	matched = []
 	for rule in RULES:
 		found = rule(t, text)
 		if found:
-			return found
-	return None
+			matched.append((rule, found))
+	if not matched:
+		return None
+	first = matched[0][1]
+	rules = {rule for rule, _ in matched}
+	# "draft a quotation" contains the word quotation, so it must not count as also asking to list quotations.
+	if r_draft_quote in rules:
+		matched = [(r, f) for r, f in matched if r is not r_quotes]
+	tools = {f.tool for _, f in matched if f.tool}
+	first.partial = len(tools) > 1
+	return first

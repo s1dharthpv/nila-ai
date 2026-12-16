@@ -647,6 +647,36 @@ class TestModelRoute(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Quotation"), before)
 		self.assertEqual(frappe.db.get_value("Nila Proposal", reply["proposal"], "status"), "Pending")
 
+	def test_a_two_part_question_goes_to_the_model_when_one_is_connected(self):
+		text = "Which customers have overdue invoices, and how much does Nila Test Customer owe us in total?"
+		reply, seen = self.ask(text, [result("Here are both answers.")])
+		self.assertEqual((reply["route"], reply["text"]), ("LLM", "Here are both answers."))
+		self.assertEqual(len(seen), 1)
+
+	def test_a_two_part_question_without_a_model_answers_one_part_and_says_so(self):
+		frappe.db.set_single_value("Nila Settings", "llm_enabled", 0)
+		frappe.clear_document_cache("Nila Settings", "Nila Settings")
+		reply, seen = self.ask("show my to-dos and the overdue invoices", [])
+		self.assertEqual((reply["route"], reply["tool"], seen), ("Fast", "my_todos", []))
+		self.assertIn("one part of your question", reply["text"])
+
+	def test_single_part_and_draft_requests_are_not_treated_as_two_part(self):
+		from nila_ai.brain import fastpath
+
+		for text in (
+			"how much does Nila Test Customer owe us",
+			"show overdue invoices",
+			"draft a quotation for Nila Test Customer, 3 Nila Test Item",
+		):
+			found = fastpath.route(text)
+			self.assertIsNotNone(found, text)
+			self.assertFalse(found.partial, text)
+
+	def test_the_model_is_told_not_to_invent_a_currency_symbol(self):
+		from nila_ai.llm import loop
+
+		self.assertIn("no currency symbol", loop.SYSTEM)
+
 	def test_a_made_up_rate_of_zero_never_makes_a_free_quotation(self):
 		call = ToolCall(
 			"c1",

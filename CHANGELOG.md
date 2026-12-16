@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1
+
+Found by running real models against 0.1.0.
+
+### Fixed
+- A small model in JSON tool mode could call the same tool again and again and never answer. It is now told to answer after a tool result, an identical repeat call is not run twice, and if the model still returns nothing the person gets the tool's own plain answer.
+- A rate of 0 on a quotation draft (a model filling in an optional field) now means the item's standard price, not a zero-priced quotation.
+- A question with two parts ("which customers are overdue, and how much does X owe us") used to be answered by the first matching fixed command only, with the other part silently dropped. If a model is connected the whole question now goes to the model. Without a model, Nila answers the first part and says so.
+- The model is told not to add a currency symbol, because tool results carry plain numbers.
+
+### Added
+- **Findings tool.** With a model connected, people can ask about open findings in chat ("which orders were delivered but not billed?"). The tool is read-only and shows only findings for records the person may read. Add `findings_open` to a role's tools to allow it.
+
+### Known limits (checked 2026-12-16)
+- Tested with one small local model and one hosted model (Groq gpt-oss-20b). Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.
+
 ## 0.1.0 - first release
 
 An assistant for ERPNext that works inside your rules.

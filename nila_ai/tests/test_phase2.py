@@ -12,7 +12,7 @@ from nila_ai import api, proposals
 from nila_ai.findings import engine
 from nila_ai.findings.registry import _REGISTRY, MAX_HITS, Check, Hit, sync_checks
 from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy, make_user, set_enabled
-from nila_ai.tools.registry import NilaError, sync_registry
+from nila_ai.tools.registry import NilaError, get_tool, sync_registry
 
 # ERPNext's roles when ERPNext is installed, core Frappe roles otherwise (the tests that need Sales Invoice are skipped without it).
 ALLOWED_ROLE = "Accounts Manager" if HAS_ERPNEXT else "Website Manager"
@@ -215,6 +215,30 @@ class TestFindingVisibility(IntegrationTestCase):
 		self.assertEqual(status_of("a@x.com"), "Snoozed")
 		with self.assertRaises(NilaError):
 			self.as_user(self.allowed, api.snooze_finding, fkey("a@x.com"), 0)
+
+	def run_tool(self, user, arguments):
+		frappe.set_user(user)
+		try:
+			return get_tool("findings_open").handler(arguments)
+		finally:
+			frappe.set_user("Administrator")
+
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_the_findings_tool_lists_only_what_the_person_may_see(self):
+		allowed = self.run_tool(self.allowed, {})
+		self.assertIn(KEY, [r["check"] for r in allowed["rows"]])
+		self.assertEqual(allowed["source"], "Nila Finding")
+		self.assertEqual([r for r in self.run_tool(self.denied, {})["rows"] if r["check"] == KEY], [])
+
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_the_findings_tool_filters_by_check_and_rejects_an_unknown_one(self):
+		self.assertTrue(self.run_tool(self.allowed, {"check": KEY})["rows"])
+		self.assertIn("no open", self.run_tool(self.allowed, {"check": "negative_stock"})["text"].lower())
+		with self.assertRaises(NilaError):
+			self.run_tool(self.allowed, {"check": "not_a_check"})
+
+	def test_the_findings_tool_is_read_only_and_registered(self):
+		self.assertEqual(get_tool("findings_open").risk, "Read")
 
 	def test_a_check_naming_a_missing_doctype_hides_its_findings_instead_of_crashing(self):
 		with patch.dict(_REGISTRY, {KEY: dummy_check(read_doctypes=("Nila Doctype That Does Not Exist",))}):
