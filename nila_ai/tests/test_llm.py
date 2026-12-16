@@ -713,7 +713,7 @@ class TestProviderTestEndpoint(IntegrationTestCase):
 
 	def test_only_system_managers_can_run_it(self):
 		make_provider("P1")
-		user = make_user("nila.t.plain@example.com", ["Sales User"])
+		user = make_user("nila.t.plain@example.com", ["Website Manager"])
 		frappe.set_user(user)
 		with self.assertRaises(frappe.PermissionError):
 			api.test_provider("P1")

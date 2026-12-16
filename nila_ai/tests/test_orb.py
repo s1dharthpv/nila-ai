@@ -10,8 +10,13 @@ from nila_ai import api, boot, tasks
 from nila_ai.findings import engine, notify
 from nila_ai.findings.registry import _REGISTRY, sync_checks
 from nila_ai.proposals import digest
-from nila_ai.tests.test_phase1 import make_policy, make_user, set_enabled
+from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy, make_user, set_enabled
 from nila_ai.tests.test_phase2 import HITS, KEY, dummy_check
+
+# A role and tools that exist on every site: ERPNext's roles and tools only when ERPNext is there.
+ON_ROLE = "Accounts Manager" if HAS_ERPNEXT else "Newsletter Manager"
+TOOLS = ["my_todos"] + (["sales_invoices_unpaid"] if HAS_ERPNEXT else [])
+CHIPS = ["What needs me today?"] + (["Overdue invoices"] if HAS_ERPNEXT else [])
 
 
 def boot_for(user):
@@ -28,15 +33,15 @@ class TestOrbBoot(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		set_enabled(1)
-		self.on = make_user("t.orb.on@example.com", ["Accounts Manager"])
+		self.on = make_user("t.orb.on@example.com", [ON_ROLE])
 		self.off = make_user("t.orb.off@example.com", ["Website Manager"])
 		frappe.db.delete("Nila Role Policy", {"role": ["in", ["Desk User", "All"]]})
-		make_policy("Accounts Manager", ["my_todos", "sales_invoices_unpaid"])
+		make_policy(ON_ROLE, TOOLS)
 
 	def test_enabled_user_gets_orb_and_suggestions_for_their_tools_only(self):
 		cfg = boot_for(self.on)
 		self.assertTrue(cfg["enabled"])
-		self.assertEqual(cfg["chips"], ["What needs me today?", "Overdue invoices"])
+		self.assertEqual(cfg["chips"], CHIPS)
 
 	def test_user_without_a_policy_gets_nothing(self):
 		self.assertIsNone(boot_for(self.off))
@@ -58,7 +63,7 @@ class TestAskProposalCard(IntegrationTestCase):
 		frappe.set_user("Administrator")
 
 	def _proposal(self, asked_by, status="Pending"):
-		return frappe.get_doc(
+		doc = frappe.get_doc(
 			{
 				"doctype": "Nila Proposal",
 				"asked_by": asked_by,
@@ -70,7 +75,9 @@ class TestAskProposalCard(IntegrationTestCase):
 				"payload": {"doctype": "Quotation"},
 				"payload_hash": digest({"doctype": "Quotation"}),
 			}
-		).insert(ignore_permissions=True)
+		)
+		doc.flags.ignore_links = True  # Quotation only exists with ERPNext; this fixture only needs the row
+		return doc.insert(ignore_permissions=True)
 
 	def run_ask(self, user, proposal):
 		frappe.set_user(user)
@@ -78,13 +85,13 @@ class TestAskProposalCard(IntegrationTestCase):
 			return api.ask("anything")
 
 	def test_the_asker_gets_a_card_for_their_pending_proposal(self):
-		user = make_user("t.orb.asker@example.com", ["Accounts Manager"])
+		user = make_user("t.orb.asker@example.com", [ON_ROLE])
 		p = self._proposal(user)
 		out = self.run_ask(user, p.name)
 		self.assertEqual(out["proposal_card"]["summary"], "Quotation for X")
 
 	def test_nobody_gets_a_card_for_someone_elses_or_a_finished_proposal(self):
-		user = make_user("t.orb.other@example.com", ["Accounts Manager"])
+		user = make_user("t.orb.other@example.com", [ON_ROLE])
 		mine_done = self._proposal(user, status="Applied")
 		theirs = self._proposal("Administrator")
 		self.assertIsNone(self.run_ask(user, mine_done.name)["proposal_card"])
@@ -117,10 +124,10 @@ class TestFindingNudges(IntegrationTestCase):
 		self.assertEqual(engine.run_one(KEY)["new"], 1)  # it came back
 
 	def test_nudge_goes_to_enabled_users_only_and_carries_no_data(self):
-		on = make_user("t.nudge.on@example.com", ["Accounts Manager"])
+		on = make_user("t.nudge.on@example.com", [ON_ROLE])
 		off = make_user("t.nudge.off@example.com", ["Website Manager"])
 		frappe.db.delete("Nila Role Policy", {"role": ["in", ["Desk User", "All"]]})
-		make_policy("Accounts Manager", ["my_todos"])
+		make_policy(ON_ROLE, ["my_todos"])
 		with patch("nila_ai.findings.notify.frappe.publish_realtime") as pub:
 			notify.nudge_users()
 		users = {c.kwargs["user"] for c in pub.call_args_list}

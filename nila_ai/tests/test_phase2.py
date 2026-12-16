@@ -14,6 +14,9 @@ from nila_ai.findings.registry import _REGISTRY, MAX_HITS, Check, Hit, sync_chec
 from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy, make_user, set_enabled
 from nila_ai.tools.registry import NilaError, sync_registry
 
+# ERPNext's roles when ERPNext is installed, core Frappe roles otherwise (the tests that need Sales Invoice are skipped without it).
+ALLOWED_ROLE = "Accounts Manager" if HAS_ERPNEXT else "Website Manager"
+DENIED_ROLE = "Manufacturing User" if HAS_ERPNEXT else "Newsletter Manager"
 KEY = "t_dummy"
 HITS = {"items": []}  # what the dummy check currently "sees"
 
@@ -163,12 +166,12 @@ class TestFindingVisibility(IntegrationTestCase):
 		HITS["dt"] = ""  # no record to point at: only the check's own read rights decide
 		engine.run_one(KEY)
 		set_enabled(1)
-		self.allowed = make_user("t.fin.allowed@example.com", ["Accounts Manager"])
-		self.denied = make_user("t.fin.denied@example.com", ["Manufacturing User"])
+		self.allowed = make_user("t.fin.allowed@example.com", [ALLOWED_ROLE])
+		self.denied = make_user("t.fin.denied@example.com", [DENIED_ROLE])
 		for role in ("Desk User", "All"):
 			frappe.db.delete("Nila Role Policy", {"role": role})
-		make_policy("Accounts Manager", ["my_todos"])
-		make_policy("Manufacturing User", ["my_todos"])
+		make_policy(ALLOWED_ROLE, ["my_todos"])
+		make_policy(DENIED_ROLE, ["my_todos"])
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
