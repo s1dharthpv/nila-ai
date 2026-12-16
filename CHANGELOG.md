@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0 - first release
+
+An assistant for ERPNext that works inside your rules.
+
+### Added
+- **Role policy and audit.** Nobody can use Nila until an administrator enables their role and lists the tools it may use. Every request is logged.
+- **Staged writes.** Nila never writes business data. She stages a draft and the person who asked applies it as themselves.
+- **Shadow mode.** Draft tools start as suggestions only. Nila later checks whether each suggestion matched what the person actually did, and an administrator turns on one-click apply per role and tool when the results support it. Includes the Nila Shadow Accuracy report.
+- **Findings.** Eight daily read-only checks (delivered but not billed, invoiced quantity differs, overdue invoice, over credit limit, unallocated payment, negative stock, stale draft invoice, late delivery) with a lifecycle, permission-filtered display, acknowledge, snooze, staged fixes and automatic closure.
+- **Receipts.** Every answer has an Evidence drawer showing the tool, arguments, source, filters, records and whether a model was used.
+- **Models, optional.** Common questions are answered straight from the database. For the rest, connect any OpenAI-compatible endpoint, Claude, or a model on your own network, with per-role locality limits, per-role fields withheld from the model, and a flight recorder of exactly what was sent.
+- **Safety.** Tool results are treated as untrusted data; a model that has read records cannot stage a draft in the same request; step, call, token and cost limits; kill switches for Nila, drafts, daily checks and the model; an Emergency stop button.
+- **Desk orb.** A small draggable assistant with chat and findings, an animated face, and a policy lint when saving role policies.
+- **Voice.** Hold-to-talk in English using your browser's speech recognition, spoken replies, and a read-back with names and amounts before any draft is staged. Voice can never apply a draft.
+- **Raven chat, optional.** Nila answers direct messages to a bot you create in Raven.
+
+### Known limits
+- Redaction works by field name per record type, not by value.
+- What a person types goes to the model as typed when a model is used.
+- Credit limit checks use the limit set on the Customer only.
+- Voice is English only. Without a server voice (below) the voice you hear depends on the browser and device.
+- Server voice (optional): the administrator can point Nila at an OpenAI-style speech endpoint so she has one fixed voice in every browser. Her reply text, up to 400 characters, is sent to that endpoint. Roles limited to local models or with fields withheld from models only use a Local voice. If it is off or fails, the browser voice is used. Tested against a stand-in server and in Chrome; no real provider has been tried. Listening is still the browser's own recognition.
+- Raven: tested against Raven 3.2 on Frappe v16 in CI (direct messages, replies, document cards). Other Raven versions are untested.
+- Voice: the speech engines are your browser's. Recognition accuracy with real voices and accents, and how the spoken voice sounds on your device, have not been measured.

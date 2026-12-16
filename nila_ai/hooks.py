@@ -35,7 +35,8 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/nila_ai/css/nila_ai.css"
-# app_include_js = "/assets/nila_ai/js/nila_ai.js"
+app_include_js = "nila_orb.bundle.js"
+extend_bootinfo = "nila_ai.boot.extend_bootinfo"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/nila_ai/css/nila_ai.css"
@@ -159,13 +160,8 @@ app_license = "mit"
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+# One named doctype only, never "*". Harmless when Raven is not installed: nothing ever inserts that doctype.
+doc_events = {"Raven Message": {"after_insert": "nila_ai.raven.on_message"}}
 
 # Scheduled Tasks
 # ---------------
@@ -279,3 +275,12 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# Nila AI hooks
+# ------------------------------
+required_apps = []
+
+after_install = "nila_ai.install.after_install"
+after_migrate = ["nila_ai.install.after_migrate"]
+
+scheduler_events = {"daily": ["nila_ai.tasks.daily"]}
