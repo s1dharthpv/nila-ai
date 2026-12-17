@@ -37,8 +37,10 @@ Found by running real models against 0.1.0.
 ### Tests
 - The rule that no draft can follow a read is now checked against a model that always obeys, for every read tool that needs no arguments, including tools added later.
 
-### Known limits (checked 2026-12-16)
-- Tested with one small local model and one hosted model (Groq gpt-oss-20b). The 0.1.1 fixes were checked on Groq: a two-part question was answered in full, the findings tool listed all four open findings correctly, and no currency symbol was added. Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.
+### Known limits (checked 2026-12-17)
+- Models: tested with one small local model (gemma3:4b) and one hosted model (Groq gpt-oss-20b). On the hosted model the built-in test chose the right tool and arguments in 11 of 12 prompts, a small sample and not a benchmark. Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.
+- Voice input needs a browser whose speech service works, such as Chrome or Edge. Brave blocks it, and Nila says so. Voice was tried with a real microphone in Chrome only. Firefox, Safari and Edge are untested. The optional server voice has not been tested against a real provider.
+- Scale: checked on a test site with 2,000 customers, 20,000 invoices and 3,000 orders. All eight daily checks together took about 7 seconds.
 
 ## 0.1.0 - first release
 
