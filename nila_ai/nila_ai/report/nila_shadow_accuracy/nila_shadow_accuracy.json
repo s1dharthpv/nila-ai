@@ -12,7 +12,7 @@
  "idx": 0,
  "is_standard": "Yes",
  "letter_head": null,
- "modified": "2026-12-15 17:34:39.741988",
+ "modified": "2026-12-17 11:33:43.428848",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Shadow Accuracy",
@@ -24,6 +24,9 @@
  "roles": [
   {
    "role": "System Manager"
+  },
+  {
+   "role": "Nila Admin"
   }
  ],
  "snapshot_report": 0,

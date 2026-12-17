@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
-from nila_ai import settings
+from nila_ai import access, settings
 from nila_ai.tools.registry import NilaError
 
 # What a proposal may create. Anything outside this list is refused at staging and again at apply.
@@ -21,6 +21,8 @@ ALLOWED = {
 			"transaction_date",
 			"valid_till",
 			"company",
+			"currency",
+			"selling_price_list",
 			"items",
 		},
 		"item_keys": {"item_code", "qty", "rate"},
@@ -157,9 +159,9 @@ def build_mapped(payload: dict):
 def reject(name: str) -> dict:
 	user = frappe.session.user
 	doc = frappe.get_doc("Nila Proposal", name)
-	if doc.asked_by != user and "System Manager" not in frappe.get_roles(user):
+	if doc.asked_by != user and not access.is_admin(user):
 		raise frappe.PermissionError(
-			_("Only the person who asked or a System Manager can reject this proposal.")
+			_("Only the person who asked or an administrator can reject this proposal.")
 		)
 	if doc.status != "Pending":
 		raise NilaError(f"Proposal {name} is {doc.status}.")

@@ -4,11 +4,11 @@
 import frappe
 from frappe import _
 
-from nila_ai import shadow
+from nila_ai import access, shadow
 
 
 def execute(filters=None):
-	frappe.only_for("System Manager")
+	access.only_admin()
 	columns = [
 		{"fieldname": "tool", "label": _("Draft tool"), "fieldtype": "Data", "width": 220},
 		{"fieldname": "scored", "label": _("Scored"), "fieldtype": "Int", "width": 90},

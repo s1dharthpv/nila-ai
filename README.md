@@ -4,7 +4,7 @@ An assistant for ERPNext that is governed by your own rules. Each role gets only
 
 ## What it does
 
-- **Role policy and audit.** Nobody can use Nila until a System Manager enables their role and lists the tools it may use. Everything is logged.
+- **Role policy and audit.** Nobody can use Nila until an administrator enables their role and lists the tools it may use. Everything is logged.
 - **Staged writes.** Nila never writes business data. She stages a draft (for example a quotation, or an invoice from a delivered order) and the person who asked presses Apply. The draft is created with that person's own permissions and is never submitted for them.
 - **Shadow mode.** A draft tool starts as a suggestion only: the person cannot apply it, and Nila later checks whether it matched what they actually did. The **Nila Shadow Accuracy** report shows, per tool, how many suggestions were exact, partial or unused. When a tool has enough exact results, an administrator can switch it to one-click apply for a role.
 - **Voice.** Hold the microphone button and talk. Her speech comes from your browser's own recognition (English), and she answers aloud: in one fixed voice if an administrator sets up the optional server voice (any OpenAI-style speech endpoint, so the voice is the same in every browser), otherwise in the best young-sounding female voice your browser offers. A spoken request for a draft is read back to you, with names and amounts, and only stages if you say confirm. Voice can never apply a draft. An administrator switches voice on per role.
@@ -48,12 +48,14 @@ bench build --apps nila_ai
 
 ## Set up
 
+Administrators are System Managers and anyone with the **Nila Admin** role, which can set Nila up without being a System Manager. The **Nila AI** tile on the Apps screen opens a workspace with the settings, policies, findings, drafts and logs.
+
 1. Open **Nila Settings** and tick **Enabled**. It is off by default.
 2. Create a **Nila Role Policy** per role: choose the tools, whether the role may stage drafts, and for each draft tool its apply mode (Shadow by default, One-click when you are ready). Saving shows a warning when a role cannot read or create what a tool needs.
 3. Optional: add a **Nila Provider** if you want a model to handle questions the fast path cannot place. There is no default provider and no default key. Run the provider self-test before enabling it.
 4. Optional: in a role policy, list fields that must never be sent to a model.
 5. Optional, for Raven: create a bot in Raven named for Nila, leave **Is AI Bot** off, and enter its name in **Nila Settings > Raven bot name**.
-6. The checks run daily. A System Manager can also press **Run all checks now** on the Nila Check list.
+6. The checks run daily. An administrator can also press **Run all checks now** on the Nila Check list.
 
 ## Safe by design
 
@@ -71,7 +73,9 @@ bench build --apps nila_ai
 - Redaction removes fields by name per record type. It does not detect values inside free text.
 - What a person types into the chat goes to the model as typed, when a model is used.
 - The flight recorder keeps request bodies up to 60,000 characters.
-- The credit limit check uses ERPNext's own helpers, so it follows the Customer, Customer Group and Company limits and counts open sales orders unless bypassed. It looks at every customer with open invoices or orders each day, which is slow on sites with many thousands of customers.
+- The credit limit check uses ERPNext's own helpers (Customer, then Customer Group, then Company limit; ledger balance plus open sales orders). It only looks at customers a limit applies to, and runs on the long scheduler queue. A site with very many customers that all have limits will still take a while.
+- Quotation drafts are priced by ERPNext: the customer's price list, then pricing rules. If none gives a price, the item's standard rate is used and shown. With no price at all, or a rate you ask for that a pricing rule would override, Nila says so and stages nothing.
+- Overdue invoices follow ERPNext's payment terms rule. Late deliveries are checked per item, for stock items that are not drop-shipped.
 - The prompt-injection controls are tested against a model that always obeys injected text, which shows they do not rely on the model resisting. How particular models behave is not measured.
 - Voice is English only. Recognition is the browser's own. Her spoken voice depends on the device unless you set up the optional server voice, which sends her reply text to the endpoint you choose. Raven is the only chat-app adapter.
 

@@ -45,7 +45,7 @@ class TestDocTypeMetadata(unittest.TestCase):
 	def test_only_system_managers_get_any_access_to_logs_and_nobody_can_edit_them(self):
 		for name in ("Nila Log", "Nila Model Call", "Nila Voice Clip", "Nila Voice Confirmation"):
 			for perm in DOCTYPES[name]["permissions"]:
-				self.assertEqual(perm["role"], "System Manager", name)
+				self.assertIn(perm["role"], ("System Manager", "Nila Admin"), name)
 				self.assertFalse(perm.get("write") or perm.get("create"), name)
 
 	def test_desk_users_can_only_read_their_own_proposals(self):

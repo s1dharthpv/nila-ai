@@ -21,7 +21,9 @@ def readback_text(payload: dict, summary: str) -> str:
 	lines = payload.get("items") or []
 	total = sum(flt(i.get("qty")) * flt(i.get("rate")) for i in lines)
 	spoken = summary.rstrip(".")
-	if lines and total:
+	if (
+		lines and total and "total" not in spoken.lower()
+	):  # a summary that already states the total is not repeated
 		spoken += f". Total {total:,.2f}"
 	return f"{spoken}. Say confirm to stage it, or cancel."
 

@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from nila_ai import proposals
+from nila_ai import access, proposals
 from nila_ai.brain import gate, runtime
 from nila_ai.findings import engine
 
@@ -56,8 +56,8 @@ def my_proposals() -> list:
 
 @frappe.whitelist(methods=["POST"])
 def test_provider(name: str) -> dict:
-	"""Run the tool-call self-test against one provider record. System Managers only. Sends synthetic prompts, no business data."""
-	frappe.only_for("System Manager")
+	"""Run the tool-call self-test against one provider record. Administrators only. Sends synthetic prompts, no business data."""
+	access.only_admin()
 	from nila_ai.llm import selftest
 	from nila_ai.llm.types import ProviderConfig
 
@@ -66,8 +66,8 @@ def test_provider(name: str) -> dict:
 
 @frappe.whitelist()
 def provider_presets() -> dict:
-	"""The starting points offered by the Add a model dialog. System Managers only."""
-	frappe.only_for("System Manager")
+	"""The starting points offered by the Add a model dialog. Administrators only."""
+	access.only_admin()
 	from nila_ai.provider_presets import PRESETS
 
 	return PRESETS
@@ -75,8 +75,8 @@ def provider_presets() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def add_provider(preset: str, model: str, api_key: str = "", base_url: str = "") -> dict:
-	"""Create a Nila Provider from a preset. It starts switched off: test it, then enable it. System Managers only."""
-	frappe.only_for("System Manager")
+	"""Create a Nila Provider from a preset. It starts switched off: test it, then enable it. Administrators only."""
+	access.only_admin()
 	from nila_ai.provider_presets import PRESETS
 
 	if preset not in PRESETS:
@@ -111,8 +111,8 @@ def add_provider(preset: str, model: str, api_key: str = "", base_url: str = "")
 
 @frappe.whitelist(methods=["POST"])
 def enable_provider(name: str) -> dict:
-	"""Switch a provider on and the site-wide model switch on. System Managers only."""
-	frappe.only_for("System Manager")
+	"""Switch a provider on and the site-wide model switch on. Administrators only."""
+	access.only_admin()
 	frappe.db.set_value("Nila Provider", name, "enabled", 1)
 	frappe.db.set_single_value("Nila Settings", "llm_enabled", 1)
 	frappe.clear_document_cache("Nila Settings", "Nila Settings")
@@ -155,15 +155,15 @@ def draft_finding_fix(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def run_checks_now() -> list:
-	"""System Managers only."""
-	frappe.only_for("System Manager")
+	"""Administrators only."""
+	access.only_admin()
 	return engine.run_all()
 
 
 @frappe.whitelist()
 def lint_policy(name: str) -> list:
-	"""Warnings for one role policy. System Managers only."""
-	frappe.only_for("System Manager")
+	"""Warnings for one role policy. Administrators only."""
+	access.only_admin()
 	doc = frappe.get_doc("Nila Role Policy", name)
 	from nila_ai.policy_lint import lint
 
@@ -172,8 +172,8 @@ def lint_policy(name: str) -> list:
 
 @frappe.whitelist(methods=["POST"])
 def emergency_stop() -> dict:
-	"""One call that switches Nila off: no asks, no drafts, no model. System Managers only. Switch things back on by hand."""
-	frappe.only_for("System Manager")
+	"""One call that switches Nila off: no asks, no drafts, no model. Administrators only. Switch things back on by hand."""
+	access.only_admin()
 	for field in ("enabled", "drafts_enabled", "llm_enabled"):
 		frappe.db.set_single_value("Nila Settings", field, 0)
 	frappe.clear_document_cache("Nila Settings", "Nila Settings")
@@ -186,8 +186,8 @@ def emergency_stop() -> dict:
 
 @frappe.whitelist()
 def shadow_report() -> list:
-	"""How each draft tool's shadow suggestions turned out. System Managers only."""
-	frappe.only_for("System Manager")
+	"""How each draft tool's shadow suggestions turned out. Administrators only."""
+	access.only_admin()
 	from nila_ai import shadow
 
 	return shadow.accuracy()
@@ -195,7 +195,7 @@ def shadow_report() -> list:
 
 @frappe.whitelist(methods=["POST"])
 def score_shadow_now() -> dict:
-	frappe.only_for("System Manager")
+	access.only_admin()
 	from nila_ai import shadow
 
 	return shadow.score_pending()
@@ -233,8 +233,8 @@ def speak(text: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def test_voice() -> dict:
-	"""System Managers only: try the configured voice with a short fixed sentence."""
-	frappe.only_for("System Manager")
+	"""Administrators only: try the configured voice with a short fixed sentence."""
+	access.only_admin()
 	from nila_ai import tts
 
 	return tts.synthesize("Hello, I'm Nila. This is my voice.", gate.Policy(user=frappe.session.user))

@@ -213,7 +213,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-17 11:01:34.793612",
+ "modified": "2026-12-17 11:33:43.079284",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",
@@ -226,6 +226,16 @@
    "print": 1,
    "read": 1,
    "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Nila Admin",
    "share": 1,
    "write": 1
   }

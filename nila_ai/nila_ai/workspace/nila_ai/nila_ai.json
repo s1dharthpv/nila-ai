@@ -141,7 +141,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-17 11:02:30.116647",
+ "modified": "2026-12-17 11:33:43.632349",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila AI",
@@ -161,6 +161,9 @@
  "roles": [
   {
    "role": "System Manager"
+  },
+  {
+   "role": "Nila Admin"
   }
  ],
  "sequence_id": 90.0,

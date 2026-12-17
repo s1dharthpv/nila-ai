@@ -130,10 +130,28 @@ def billed_qty_differs(days):
 			)
 
 
+def _invoice_is_past_due(inv: dict, schedule: list, cutoff) -> str:
+	"""The date an invoice has been past due since, or an empty string. This is ERPNext's own rule (sales_invoice.is_overdue)
+	moved to a cutoff date: an invoice with payment terms is overdue when less has been paid than the terms already due add up
+	to; one without terms is overdue once its due date has passed."""
+	if flt(inv["outstanding_amount"]) <= 0:
+		return ""
+	if inv["is_pos"] or not schedule:
+		return str(inv["due_date"]) if inv["due_date"] and str(inv["due_date"]) < str(cutoff) else ""
+	in_base = inv["party_account_currency"] != inv["currency"]
+	due = [r for r in schedule if str(r["due_date"]) < str(cutoff)]
+	payable = sum(flt(r["base_payment_amount" if in_base else "payment_amount"]) for r in due)
+	prefix = "base_" if in_base else ""
+	total = flt(inv[prefix + ("grand_total" if inv["disable_rounded_total"] else "rounded_total")])
+	if payable - (total - flt(inv["outstanding_amount"])) > 0.005:
+		return min(str(r["due_date"]) for r in due)
+	return ""
+
+
 @check(
 	"overdue_invoice",
 	"Overdue invoice",
-	"Submitted invoices still unpaid more than N days past due. Returns are excluded, and so are customers whose net balance (credit notes included) is zero.",
+	"Submitted invoices past due by more than N days. With payment terms, an invoice is overdue when less has been paid than the terms already due add up to, as in ERPNext. Returns are excluded, and so are customers whose net balance (credit notes included) is zero.",
 	severity="High",
 	threshold=30,
 	requires_app=APP,
@@ -141,19 +159,42 @@ def billed_qty_differs(days):
 )
 def overdue_invoice(days):
 	si = frappe.qb.DocType("Sales Invoice")
+	cutoff = add_days(nowdate(), -days)
 	rows = (
 		frappe.qb.from_(si)
-		.select(si.name, si.customer, si.currency, si.outstanding_amount, si.due_date)
+		.select(
+			si.name,
+			si.customer,
+			si.currency,
+			si.outstanding_amount,
+			si.due_date,
+			si.is_pos,
+			si.party_account_currency,
+			si.disable_rounded_total,
+			si.grand_total,
+			si.rounded_total,
+			si.base_grand_total,
+			si.base_rounded_total,
+		)
 		.where(
 			(si.docstatus == 1)
 			& (si.is_return == 0)
+			& (si.is_internal_customer == 0)
 			& (si.outstanding_amount > 0)
-			& (si.due_date < add_days(nowdate(), -days))
 		)
 		.run(as_dict=True)
 	)
 	if not rows:
 		return
+	ps = frappe.qb.DocType("Payment Schedule")
+	schedule: dict = {}
+	for r in (
+		frappe.qb.from_(ps)
+		.select(ps.parent, ps.due_date, ps.payment_amount, ps.base_payment_amount)
+		.where((ps.parenttype == "Sales Invoice") & (ps.parent.isin([r.name for r in rows])))
+		.run(as_dict=True)
+	):
+		schedule.setdefault(r.parent, []).append(r)
 	# A credit note that was never reconciled leaves the original invoice showing as unpaid even though the
 	# customer owes nothing. Skip customers whose net balance across all submitted invoices is zero or less.
 	net = {
@@ -165,17 +206,30 @@ def overdue_invoice(days):
 		.run(as_dict=True)
 	}
 	for r in rows:
-		if net.get(r.customer, 0) <= 0:
+		since = _invoice_is_past_due(r, schedule.get(r.name, []), cutoff)
+		if not since or net.get(r.customer, 0) <= 0:
 			continue
 		yield Hit(
 			"Sales Invoice",
 			r.name,
-			f"{r.name} ({r.customer}) owes {r.currency} {flt(r.outstanding_amount):,.2f}, due {r.due_date}.",
+			f"{r.name} ({r.customer}) owes {r.currency} {flt(r.outstanding_amount):,.2f}, past due since {since}.",
 		)
 
 
+def _limit_applies(
+	customer: str, company: str, own: set, group_of: dict, group_limits: set, company_limits: set
+) -> bool:
+	"""Could ERPNext find a credit limit for this customer? It looks at the Customer's own limit for the company, then the
+	Customer Group's, then the Company's, so a customer none of those cover is never worth a balance lookup."""
+	return (
+		(customer, company) in own
+		or (group_of.get(customer), company) in group_limits
+		or company in company_limits
+	)
+
+
 def _credit_candidates() -> list:
-	"""Customer and company pairs that could be over a limit: open submitted invoices, or sales orders not yet fully billed."""
+	"""Customer and company pairs with open invoices or not fully billed sales orders and a limit that applies to them."""
 	si = frappe.qb.DocType("Sales Invoice")
 	so = frappe.qb.DocType("Sales Order")
 	invoiced = (
@@ -192,7 +246,27 @@ def _credit_candidates() -> list:
 		.groupby(so.customer, so.company)
 		.run()
 	)
-	return sorted(set(invoiced) | set(ordered))
+	pairs = sorted(set(invoiced) | set(ordered))
+	if not pairs:
+		return []
+	limit = frappe.qb.DocType("Customer Credit Limit")
+	rows = (
+		frappe.qb.from_(limit)
+		.select(limit.parent, limit.parenttype, limit.company)
+		.where(limit.credit_limit > 0)
+		.run()
+	)
+	own = {(parent, company) for parent, kind, company in rows if kind == "Customer"}
+	group_limits = {(parent, company) for parent, kind, company in rows if kind == "Customer Group"}
+	company_limits = set(frappe.get_all("Company", filters={"credit_limit": [">", 0]}, pluck="name"))
+	customer = frappe.qb.DocType("Customer")
+	group_of = dict(
+		frappe.qb.from_(customer)
+		.select(customer.name, customer.customer_group)
+		.where(customer.name.isin(list({c for c, _ in pairs})))
+		.run()
+	)
+	return [p for p in pairs if _limit_applies(*p, own, group_of, group_limits, company_limits)]
 
 
 @check(
@@ -296,7 +370,7 @@ def stale_draft_invoice(days):
 @check(
 	"delivery_overdue",
 	"Delivery past its date",
-	"Sales orders that need a delivery note and are still undelivered more than N days after their delivery date.",
+	"Sales orders with stock items still undelivered more than N days after the item's delivery date. Drop-shipped items and orders that skip the delivery note are left out.",
 	severity="Medium",
 	threshold=7,
 	requires_app=APP,
@@ -304,21 +378,34 @@ def stale_draft_invoice(days):
 )
 def delivery_overdue(days):
 	so = frappe.qb.DocType("Sales Order")
+	item = frappe.qb.DocType("Sales Order Item")
 	rows = (
 		frappe.qb.from_(so)
-		.select(so.name, so.customer, so.delivery_date, so.per_delivered)
+		.join(item)
+		.on(item.parent == so.name)
+		.select(so.name, so.customer, item.item_code, item.delivery_date, item.qty, item.delivered_qty)
 		.where(
 			(so.docstatus == 1)
 			& (so.per_delivered < 100)
 			& (so.skip_delivery_note == 0)
 			& (so.status.notin(OPEN_STATUSES))
-			& (so.delivery_date < add_days(nowdate(), -days))
+			& (item.is_stock_item == 1)
+			& (item.delivered_by_supplier == 0)
+			& (item.delivered_qty < item.qty)
+			& (item.delivery_date < add_days(nowdate(), -days))
 		)
+		.orderby(item.delivery_date)
 		.run(as_dict=True)
 	)
+	late: dict = {}
 	for r in rows:
+		late.setdefault((r.name, r.customer), []).append(r)
+	for (order, customer), items in late.items():
+		first = items[0]
+		more = f" and {len(items) - 1} more" if len(items) > 1 else ""
 		yield Hit(
 			"Sales Order",
-			r.name,
-			f"{r.name} ({r.customer}) was due {r.delivery_date}, {flt(r.per_delivered):g}% delivered.",
+			order,
+			f"{order} ({customer}) has items past their delivery date: {first.item_code} was due {first.delivery_date}, "
+			f"{flt(first.delivered_qty):g} of {flt(first.qty):g} delivered{more}.",
 		)

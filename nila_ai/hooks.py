@@ -25,7 +25,10 @@ after_migrate = ["nila_ai.install.after_migrate"]
 
 doc_events = {"Raven Message": {"after_insert": "nila_ai.raven.on_message"}}
 
-scheduler_events = {"daily": ["nila_ai.tasks.daily"]}
+scheduler_events = {
+	"daily": ["nila_ai.tasks.daily"],
+	"daily_long": ["nila_ai.tasks.daily_long"],
+}
 
 # Findings and staged drafts point at business records. Without this, a finding about a draft invoice would stop
 # the user from deleting that invoice.

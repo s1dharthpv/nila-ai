@@ -1,7 +1,9 @@
 """Tools for ERPNext data. Loaded only when erpnext is installed. All reads go through frappe.get_list."""
 
+import copy
+
 import frappe
-from frappe.utils import add_days, flt, nowdate
+from frappe.utils import add_days, flt, nowdate, strip_html_tags
 
 from nila_ai.proposals import create_proposal
 from nila_ai.tools.helpers import money, resolve, result
@@ -237,16 +239,30 @@ def item_lookup(arguments: dict) -> dict:
 	return result(f"{len(rows)} item(s) match.", rows, "Item", [["name or item_name", "like", like]])
 
 
+def _dry_run_quotation(payload: dict):
+	"""The document apply would create, with ERPNext's own validation, price list, pricing rules and totals run on it. Nothing is saved."""
+	doc = frappe.get_doc(copy.deepcopy(payload))  # get_doc adds keys to the rows it is given
+	doc._action = "save"
+	doc.flags.in_insert = True
+	try:
+		doc.run_before_save_methods()
+	except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError) as e:
+		raise NilaError(strip_html_tags(str(e))[:240] or "ERPNext would not accept this quotation.")
+	finally:
+		frappe.clear_messages()
+	return doc
+
+
 @tool(
 	"draft_quotation",
 	"Draft a quotation",
-	"Stage a draft quotation for a customer. A person reviews and applies it. Nothing is saved until then.",
+	"Stage a draft quotation for a customer, priced by ERPNext (price list and pricing rules). A person reviews and applies it. Nothing is saved until then.",
 	risk=DRAFT,
 	params={
 		"customer": {"type": "string"},
 		"item": {"type": "string"},
 		"qty": {"type": "integer", "min": 1, "max": 100000},
-		"rate": {"type": "integer", "min": 0, "max": 100000000},
+		"rate": {"type": "number", "min": 0, "max": 100000000},
 	},
 	required=("customer", "item", "qty"),
 	requires_app=APP,
@@ -258,14 +274,7 @@ def draft_quotation(arguments: dict) -> dict:
 		raise NilaError("You do not have permission to create Quotations.")
 	customer = resolve("Customer", arguments["customer"], "customer_name")
 	item = resolve("Item", arguments["item"], "item_name")
-	rate = arguments.get("rate")
-	if not rate:
-		# No rate, or a rate of 0 (a model filling in an optional field): use the item's own price, never a zero-priced line.
-		rate = flt(
-			frappe.get_list(
-				"Item", filters=[["name", "=", item]], fields=["standard_rate"], limit_page_length=1
-			)[0]["standard_rate"]
-		)
+	asked = flt(arguments.get("rate"))
 	payload = {
 		"doctype": "Quotation",
 		"quotation_to": "Customer",
@@ -273,12 +282,45 @@ def draft_quotation(arguments: dict) -> dict:
 		"order_type": "Sales",
 		"transaction_date": nowdate(),
 		"valid_till": add_days(nowdate(), 30),
-		"items": [{"item_code": item, "qty": arguments["qty"], "rate": rate}],
+		"items": [{"item_code": item, "qty": arguments["qty"], **({"rate": asked} if asked else {})}],
 	}
 	company = frappe.defaults.get_user_default("Company")
 	if company:
 		payload["company"] = company
-	summary = f"Quotation for {customer}: {arguments['qty']} x {item} at {money(rate)}"
+	doc = _dry_run_quotation(payload)
+	rate = flt(doc.items[0].rate)
+	if asked and abs(rate - asked) > 0.005:
+		raise NilaError(
+			f"ERPNext prices {item} at {doc.currency} {rate:,.2f} for {customer}, from the price list or a pricing rule, "
+			f"so a rate of {asked:g} cannot be set here. Change the price in ERPNext, or ask without a rate."
+		)
+	if not rate:
+		# No price list price or rule applies, so ERPNext would quote 0. The item's own standard rate is the only price left.
+		rate = flt(
+			frappe.get_list(
+				"Item", filters=[["name", "=", item]], fields=["standard_rate"], limit_page_length=1
+			)[0]["standard_rate"]
+		)
+		if not rate:
+			raise NilaError(
+				f"{item} has no selling price for {customer}. Add an Item Price for it, or give the rate to use."
+			)
+	payload["items"] = [{"item_code": item, "qty": arguments["qty"], "rate": rate}]
+	payload["currency"] = doc.currency
+	if doc.selling_price_list:
+		payload["selling_price_list"] = doc.selling_price_list
+	final = _dry_run_quotation(
+		payload
+	)  # exactly what applying will build, so the read-back is what gets created
+	if abs(flt(final.items[0].rate) - rate) > 0.005:
+		raise NilaError(
+			f"ERPNext would price {item} at {final.currency} {flt(final.items[0].rate):,.2f}, not {rate:,.2f}. Change the price in ERPNext first."
+		)
+	taxes = " including taxes" if flt(final.total_taxes_and_charges) else ""
+	summary = (
+		f"Quotation for {customer}: {arguments['qty']} x {item} at {final.currency} {money(rate)}, "
+		f"total {final.currency} {money(final.grand_total)}{taxes}"
+	)
 	name = create_proposal("draft_quotation", payload, summary)
 	out = result(f"Staged {name}: {summary}. Nothing is saved until you apply it.", [], "Nila Proposal")
 	out["proposal"] = name

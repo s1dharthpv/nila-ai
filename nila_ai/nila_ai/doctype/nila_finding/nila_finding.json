@@ -142,7 +142,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-17 11:01:32.944908",
+ "modified": "2026-12-17 11:33:41.427477",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Finding",
@@ -158,6 +158,18 @@
    "read": 1,
    "report": 1,
    "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Nila Admin",
    "share": 1,
    "write": 1
   }
