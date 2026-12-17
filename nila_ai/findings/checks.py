@@ -174,40 +174,48 @@ def overdue_invoice(days):
 		)
 
 
+def _credit_candidates() -> list:
+	"""Customer and company pairs that could be over a limit: open submitted invoices, or sales orders not yet fully billed."""
+	si = frappe.qb.DocType("Sales Invoice")
+	so = frappe.qb.DocType("Sales Order")
+	invoiced = (
+		frappe.qb.from_(si)
+		.select(si.customer, si.company)
+		.where((si.docstatus == 1) & (si.outstanding_amount != 0))
+		.groupby(si.customer, si.company)
+		.run()
+	)
+	ordered = (
+		frappe.qb.from_(so)
+		.select(so.customer, so.company)
+		.where((so.docstatus == 1) & (so.per_billed < 100) & (so.status.notin(OPEN_STATUSES)))
+		.groupby(so.customer, so.company)
+		.run()
+	)
+	return sorted(set(invoiced) | set(ordered))
+
+
 @check(
 	"over_credit_limit",
 	"Customer over credit limit",
-	"Customers whose unpaid invoices, in company currency, exceed the credit limit set on the Customer.",
+	"Customers whose balance exceeds their credit limit, by ERPNext's own rules: the limit from the Customer, then the Customer Group, then the Company, against the ledger balance plus open sales orders unless the check is bypassed.",
 	severity="High",
 	requires_app=APP,
 	read_doctypes=("Customer", "Sales Invoice"),
 )
 def over_credit_limit(_days):
-	limit = frappe.qb.DocType("Customer Credit Limit")
-	si = frappe.qb.DocType("Sales Invoice")
-	limits = (
-		frappe.qb.from_(limit)
-		.select(limit.parent, limit.company, limit.credit_limit)
-		.where((limit.credit_limit > 0) & (limit.parenttype == "Customer"))
-		.run(as_dict=True)
-	)
-	if not limits:
-		return
-	owed = (
-		frappe.qb.from_(si)
-		.select(si.customer, si.company, Sum(si.outstanding_amount * si.conversion_rate).as_("owed"))
-		.where((si.docstatus == 1) & (si.outstanding_amount != 0))
-		.groupby(si.customer, si.company)
-		.run(as_dict=True)
-	)
-	owed_by = {(r.customer, r.company): flt(r.owed) for r in owed}
-	for r in limits:
-		total = owed_by.get((r.parent, r.company), 0.0)
-		if total > flt(r.credit_limit):
+	from erpnext.selling.doctype.customer.customer import get_credit_limit_settings, get_customer_outstanding
+
+	for customer, company in _credit_candidates():
+		limit, bypass_orders = get_credit_limit_settings(customer, company)
+		if not flt(limit):
+			continue
+		owed = flt(get_customer_outstanding(customer, company, ignore_outstanding_sales_order=bypass_orders))
+		if owed > flt(limit):
 			yield Hit(
 				"Customer",
-				r.parent,
-				f"{r.parent} owes {total:,.2f} against a credit limit of {flt(r.credit_limit):,.2f} ({r.company}).",
+				customer,
+				f"{customer} owes {owed:,.2f} against a credit limit of {flt(limit):,.2f} ({company}).",
 			)
 
 
@@ -288,7 +296,7 @@ def stale_draft_invoice(days):
 @check(
 	"delivery_overdue",
 	"Delivery past its date",
-	"Sales orders still to deliver more than N days after their delivery date.",
+	"Sales orders that need a delivery note and are still undelivered more than N days after their delivery date.",
 	severity="Medium",
 	threshold=7,
 	requires_app=APP,
@@ -302,6 +310,7 @@ def delivery_overdue(days):
 		.where(
 			(so.docstatus == 1)
 			& (so.per_delivered < 100)
+			& (so.skip_delivery_note == 0)
 			& (so.status.notin(OPEN_STATUSES))
 			& (so.delivery_date < add_days(nowdate(), -days))
 		)

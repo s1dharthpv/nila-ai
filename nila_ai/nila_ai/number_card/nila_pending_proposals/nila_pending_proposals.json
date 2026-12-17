@@ -1,0 +1,23 @@
+{
+ "creation": "2026-12-17 11:02:23.655049",
+ "currency": "INR",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "document_type": "Nila Proposal",
+ "filters_json": "[[\"Nila Proposal\", \"status\", \"=\", \"Pending\", false]]",
+ "function": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Nila Pending Proposals",
+ "modified": "2026-12-17 11:02:23.655049",
+ "modified_by": "Administrator",
+ "module": "Nila AI",
+ "name": "Nila Pending Proposals",
+ "owner": "Administrator",
+ "report_function": "Sum",
+ "show_full_number": 0,
+ "show_percentage_stats": 0,
+ "stats_time_interval": "Daily",
+ "type": "Document Type"
+}

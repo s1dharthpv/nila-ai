@@ -1,5 +1,4 @@
-/* Nila AI desk orb. The face is the glassy robot bubble in public/images/nila_orb*.png (from the approved Nila robot design).
-   Built into a hashed bundle by bench build. All server calls go through frappe.call, which adds the CSRF token. */
+/* Nila AI desk orb. All server calls go through frappe.call, which adds the CSRF token. */
 (function () {
 	"use strict";
 	const SIZE = 84,
@@ -240,7 +239,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- position ---------- */
 		loadPos() {
 			let p = null;
 			try {
@@ -340,7 +338,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- pointer / keyboard ---------- */
 		onDown(e) {
 			if (e.pointerType === "mouse" && e.button !== 0) return;
 			this.drag = {
@@ -405,7 +402,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			}
 		}
 
-		/* ---------- state ---------- */
 		setState(s) {
 			if (s === "alert" && this.state === "alert") return; // a refresh must not re-startle the face
 			this.state = s;
@@ -476,7 +472,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.cap.hidden = true;
 		}
 
-		/* ---------- setup ---------- */
 		setup(config) {
 			this.enabled = !!(config && config.enabled);
 			this.chipTexts = (config && config.chips) || [];
@@ -507,7 +502,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- voice: browser speech in, browser speech out, nothing recorded by Nila ---------- */
 		initVoice() {
 			const m = this.micBtn;
 			m.addEventListener("pointerdown", (e) => {
@@ -875,7 +869,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			return d;
 		}
 
-		/* ---------- findings ---------- */
 		setTab(name) {
 			this.tab = name;
 			const finds = name === "finds";
@@ -1026,7 +1019,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			live.forEach((f) => this.finds.appendChild(this.findingCard(f)));
 		}
 
-		/* ---------- chat ---------- */
 		toggle() {
 			this.panel.hidden ? this.open() : this.close();
 		}
@@ -1291,7 +1283,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 	}
 	customElements.define("nila-assistant", NilaAssistant);
 
-	/* ---------- mount: only when the server says this user may use Nila ---------- */
 	function start() {
 		const cfg = window.frappe && frappe.boot && frappe.boot.nila;
 		if (

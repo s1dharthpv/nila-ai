@@ -358,3 +358,43 @@ class TestDeliveredNotBilledFix(IntegrationTestCase):
 			proposals.check_payload({"mapper": "delete_everything", "source_name": "x"})
 		with self.assertRaises(NilaError):
 			proposals.check_payload({"mapper": "sales_order_to_invoice", "source_name": "x", "extra": 1})
+
+
+@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext")
+class TestCreditLimitCheck(unittest.TestCase):
+	"""The check uses ERPNext's own limit and balance rules; these tests stand in for those two helpers."""
+
+	def hits(self, limit, owed, bypass=False, pairs=(("Acme", "Demo Co"),)):
+		from nila_ai.findings import checks
+
+		with (
+			patch("nila_ai.findings.checks._credit_candidates", return_value=list(pairs)),
+			patch(
+				"erpnext.selling.doctype.customer.customer.get_credit_limit_settings",
+				return_value=(limit, bypass),
+			),
+			patch(
+				"erpnext.selling.doctype.customer.customer.get_customer_outstanding", return_value=owed
+			) as out,
+		):
+			return [h.message for h in checks.over_credit_limit(0)], out
+
+	def test_over_the_limit_is_a_finding_that_names_the_company(self):
+		messages, _out = self.hits(1000.0, 1500.0)
+		self.assertEqual(len(messages), 1)
+		self.assertIn("1,500.00", messages[0])
+		self.assertIn("1,000.00", messages[0])
+		self.assertIn("(Demo Co)", messages[0])
+
+	def test_at_or_under_the_limit_is_not(self):
+		self.assertEqual(self.hits(1000.0, 1000.0)[0], [])
+		self.assertEqual(self.hits(1000.0, 10.0)[0], [])
+
+	def test_no_limit_means_no_check_and_no_balance_lookup(self):
+		messages, out = self.hits(0.0, 99999.0)
+		self.assertEqual(messages, [])
+		out.assert_not_called()
+
+	def test_a_bypassed_sales_order_check_is_passed_on_to_the_balance(self):
+		_messages, out = self.hits(1000.0, 10.0, bypass=True)
+		self.assertTrue(out.call_args.kwargs["ignore_outstanding_sales_order"])

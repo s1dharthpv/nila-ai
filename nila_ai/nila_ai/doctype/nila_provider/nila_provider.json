@@ -1,7 +1,6 @@
 {
  "actions": [],
  "allow_bulk_edit": 1,
- "allow_rename": 1,
  "autoname": "field:label",
  "creation": "2026-12-11 16:41:14.360243",
  "doctype": "DocType",
@@ -45,11 +44,12 @@
    "fieldname": "enabled",
    "fieldtype": "Check",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Enabled"
   },
   {
    "default": "openai_compatible",
-   "description": "openai_compatible covers OpenAI, Gemini, Ollama, Groq, OpenRouter and similar. anthropic covers Claude. Other apps can add adapters.",
+   "description": "openai_compatible covers most providers. anthropic covers Claude.",
    "fieldname": "adapter",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -57,14 +57,14 @@
    "reqd": 1
   },
   {
-   "description": "https only. Local providers (for example Ollama) must be marked Local below.",
+   "description": "https for Cloud. Local providers may use http.",
    "fieldname": "base_url",
    "fieldtype": "Data",
    "label": "Base URL",
    "reqd": 1
   },
   {
-   "description": "Free text. Model names change, so Nila never hardcodes them.",
+   "description": "As the provider spells it.",
    "fieldname": "model",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -78,14 +78,14 @@
   },
   {
    "default": "2023-06-01",
-   "description": "Used by the anthropic adapter only. Confirm the current value in the provider's docs.",
+   "description": "anthropic adapter only.",
    "fieldname": "api_version",
    "fieldtype": "Data",
    "label": "API version header"
   },
   {
    "default": "auto",
-   "description": "native uses the provider's tool calling. json asks the model to answer in JSON (for models without tool support). auto tries native, then json.",
+   "description": "auto tries native, then json.",
    "fieldname": "tool_mode",
    "fieldtype": "Select",
    "label": "Tool-call mode",
@@ -99,7 +99,7 @@
   },
   {
    "default": "max_tokens",
-   "description": "openai_compatible only. Some newer models want max_completion_tokens.",
+   "description": "openai_compatible only.",
    "fieldname": "max_tokens_param",
    "fieldtype": "Select",
    "label": "Token limit parameter",
@@ -111,7 +111,7 @@
   },
   {
    "default": "Cloud",
-   "description": "Local means the model runs on your own network. Only Local providers may use a private or loopback address.",
+   "description": "Local means your own network.",
    "fieldname": "locality",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -180,7 +180,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-11 16:41:14.360243",
+ "modified": "2026-12-17 11:01:34.254099",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Provider",
@@ -204,5 +204,6 @@
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }

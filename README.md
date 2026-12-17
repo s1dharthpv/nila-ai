@@ -71,7 +71,7 @@ bench build --apps nila_ai
 - Redaction removes fields by name per record type. It does not detect values inside free text.
 - What a person types into the chat goes to the model as typed, when a model is used.
 - The flight recorder keeps request bodies up to 60,000 characters.
-- Credit limit checks use the limit set on the Customer only.
+- The credit limit check uses ERPNext's own helpers, so it follows the Customer, Customer Group and Company limits and counts open sales orders unless bypassed. It looks at every customer with open invoices or orders each day, which is slow on sites with many thousands of customers.
 - The prompt-injection controls are tested against a model that always obeys injected text, which shows they do not rely on the model resisting. How particular models behave is not measured.
 - Voice is English only. Recognition is the browser's own. Her spoken voice depends on the device unless you set up the optional server voice, which sends her reply text to the endpoint you choose. Raven is the only chat-app adapter.
 

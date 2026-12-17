@@ -1,0 +1,196 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"nila_hdr\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eOverview\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"nila_nc0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Nila Open Findings\", \"col\": 6}}, {\"id\": \"nila_nc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Nila Pending Proposals\", \"col\": 6}}, {\"id\": \"nila_hdr2\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eShortcuts\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"nila_sc0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nila Settings\", \"col\": 3}}, {\"id\": \"nila_sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nila Finding\", \"col\": 3}}, {\"id\": \"nila_sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nila Proposal\", \"col\": 3}}, {\"id\": \"nila_sc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Nila Role Policy\", \"col\": 3}}, {\"id\": \"nila_cd0\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}, {\"id\": \"nila_cd1\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"nila_cd2\", \"type\": \"card\", \"data\": {\"card_name\": \"Audit\", \"col\": 4}}]",
+ "creation": "2026-12-17 11:02:23.740983",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "sparkles",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "Nila AI",
+ "link_type": "DocType",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Setup",
+   "link_count": 5,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Settings",
+   "link_count": 0,
+   "link_to": "Nila Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Provider",
+   "link_count": 0,
+   "link_to": "Nila Provider",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Role Policy",
+   "link_count": 0,
+   "link_to": "Nila Role Policy",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Tool",
+   "link_count": 0,
+   "link_to": "Nila Tool",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Check",
+   "link_count": 0,
+   "link_to": "Nila Check",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Review",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Finding",
+   "link_count": 0,
+   "link_to": "Nila Finding",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Proposal",
+   "link_count": 0,
+   "link_to": "Nila Proposal",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Nila Shadow Accuracy",
+   "link_count": 0,
+   "link_to": "Nila Shadow Accuracy",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Audit",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Log",
+   "link_count": 0,
+   "link_to": "Nila Log",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Nila Model Call",
+   "link_count": 0,
+   "link_to": "Nila Model Call",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-17 11:02:30.116647",
+ "modified_by": "Administrator",
+ "module": "Nila AI",
+ "name": "Nila AI",
+ "number_cards": [
+  {
+   "label": "Nila Open Findings",
+   "number_card_name": "Nila Open Findings"
+  },
+  {
+   "label": "Nila Pending Proposals",
+   "number_card_name": "Nila Pending Proposals"
+  }
+ ],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 90.0,
+ "shortcuts": [
+  {
+   "doc_view": "",
+   "label": "Nila Settings",
+   "link_to": "Nila Settings",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "List",
+   "label": "Nila Finding",
+   "link_to": "Nila Finding",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "List",
+   "label": "Nila Proposal",
+   "link_to": "Nila Proposal",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "List",
+   "label": "Nila Role Policy",
+   "link_to": "Nila Role Policy",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "Nila AI",
+ "type": "Workspace"
+}

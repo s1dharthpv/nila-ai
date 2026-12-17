@@ -153,9 +153,6 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 	return fresh
 
 
-# ---------- who may see what ----------
-
-
 def can_see(user: str, finding: dict, registry: dict | None = None) -> bool:
 	registry = registry or all_checks()
 	check = registry.get(finding["check"])
@@ -218,9 +215,6 @@ def _owned(finding_name: str) -> dict:
 	if not row or not can_see(frappe.session.user, row):
 		raise NilaError("That finding was not found.")  # same message for hidden and missing
 	return row
-
-
-# ---------- actions by a person ----------
 
 
 def acknowledge(finding_name: str) -> dict:

@@ -5,13 +5,23 @@
 Found by running real models against 0.1.0.
 
 ### Fixed
+- A finding no longer stops anyone deleting the record it points at. Findings and staged drafts link to business records, and Frappe blocks deleting a linked record. A stale draft invoice with a finding could not be deleted. The new `ignore_links_on_delete` hook fixes that.
+- The credit limit check now follows ERPNext's own rules: the limit from the Customer, then the Customer Group, then the Company, against the ledger balance plus open sales orders unless the check is bypassed. Before, it read the Customer's limit only and summed invoice balances, so it missed group and company limits and unbilled orders.
+- The late delivery check skips sales orders that need no delivery note, which could never become fully delivered.
 - A small model in JSON tool mode could call the same tool again and again and never answer. It is now told to answer after a tool result, an identical repeat call is not run twice, and if the model still returns nothing the person gets the tool's own plain answer.
 - A rate of 0 on a quotation draft (a model filling in an optional field) now means the item's standard price, not a zero-priced quotation.
 - A question with two parts ("which customers are overdue, and how much does X owe us") used to be answered by the first matching fixed command only, with the other part silently dropped. If a model is connected the whole question now goes to the model. Without a model, Nila answers the first part and says so.
 - The model is told not to add a currency symbol, because tool results carry plain numbers.
 - When a tool result has more rows than fit, the model is now told how many were shown out of how many, so its answer can say so instead of presenting a partial list as the whole.
 
+### Changed
+- Least privilege: a person now only reads their own staged drafts. They could also edit, delete and share them. Applying and rejecting are unchanged because they run on the server. Logs and model call records can no longer be created or edited from the desk by anyone.
+- Settings, role policies, providers, checks and tools keep a change history. Records named by a key (roles, tools, checks, providers) cannot be renamed.
+- Field descriptions are much shorter. Added indexes and list filters on the log and draft tables.
+- Cleaned out scaffold comments and empty generated files.
+
 ### Added
+- **Desk workspace.** A Nila AI workspace with two number cards (open findings, pending drafts), shortcuts and links to setup, review and audit screens, and a Nila AI tile on the Apps screen for System Managers.
 - **Add a model.** An **Add a model** button in Nila Settings (System Managers) creates a provider from a preset: Groq, Google Gemini, OpenAI, Anthropic (Claude), Ollama Cloud, Ollama on your own network, or any OpenAI-compatible address. You enter the model name and key, it runs the 12-prompt test, and asks before switching the model on. The provider starts switched off, the key is stored in an encrypted field, and a test that gets no answer is not offered for enabling. Model names are never preset because providers rename and retire them.
 - **Findings tool.** With a model connected, people can ask about open findings in chat ("which orders were delivered but not billed?"). The tool is read-only and shows only findings for records the person may read. Add `findings_open` to a role's tools to allow it.
 
