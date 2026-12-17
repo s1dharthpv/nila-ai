@@ -48,7 +48,7 @@ bench build --apps nila_ai
 
 ## Set up
 
-Administrators are System Managers and anyone with the **Nila Admin** role, which can set Nila up without being a System Manager. The **Nila AI** tile on the Apps screen opens a workspace with the settings, policies, findings, drafts and logs.
+Administrators are System Managers and anyone with the **Nila Admin** role, which can set Nila up without being a System Manager. The **Nila AI** tile on the Apps screen opens a workspace with the settings, policies, findings, drafts and logs. The tile follows the workspace: anyone who may open the Nila AI workspace sees it, so to show it to another role, add that role to the workspace.
 
 1. Open **Nila Settings** and tick **Enabled**. It is off by default.
 2. Create a **Nila Role Policy** per role: choose the tools, whether the role may stage drafts, and for each draft tool its apply mode (Shadow by default, One-click when you are ready). Saving shows a warning when a role cannot read or create what a tool needs.

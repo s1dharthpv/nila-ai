@@ -113,6 +113,19 @@ class TestNilaAdminAccess(IntegrationTestCase):
 		self.assertTrue(self.as_user(self.admin, install.show_in_apps_screen))
 		self.assertFalse(self.as_user(self.plain, install.show_in_apps_screen))
 
+	def test_a_role_given_access_to_the_workspace_gets_the_tile(self):
+		self.assertFalse(self.as_user(self.plain, install.show_in_apps_screen))
+		workspace = frappe.get_doc("Workspace", install.WORKSPACE)
+		workspace.append("roles", {"role": "Website Manager"})
+		workspace.save(ignore_permissions=True)
+		self.assertTrue(self.as_user(self.plain, install.show_in_apps_screen))
+		other = make_user("t.other.tile@example.com", ["Translator"])
+		self.assertFalse(self.as_user(other, install.show_in_apps_screen))
+
+	def test_a_workspace_with_no_roles_is_open_to_every_desk_user(self):
+		frappe.db.delete("Has Role", {"parent": install.WORKSPACE, "parenttype": "Workspace"})
+		self.assertTrue(self.as_user(self.plain, install.show_in_apps_screen))
+
 	def test_the_role_is_created_by_install_if_it_is_missing(self):
 		frappe.delete_doc("Role", "Nila Admin", force=True, ignore_permissions=True)
 		install.ensure_roles()

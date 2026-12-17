@@ -4,6 +4,8 @@ from nila_ai import access, settings
 from nila_ai.findings.registry import sync_checks
 from nila_ai.tools.registry import sync_registry
 
+WORKSPACE = "Nila AI"
+
 
 def after_install():
 	after_migrate()
@@ -25,5 +27,10 @@ def after_migrate():
 
 
 def show_in_apps_screen() -> bool:
-	"""The Nila AI tile is for administrators. Everyone else meets Nila through the orb."""
-	return access.is_admin()
+	"""The Nila AI tile follows the workspace: whoever may open the Nila AI workspace sees the tile, and nobody else does.
+	Giving a role access to the workspace is therefore enough; there is no second list to keep in step. Administrators always
+	see it. A workspace with no roles is open to every desk user, as in Frappe."""
+	if access.is_admin():
+		return True
+	roles = frappe.get_all("Has Role", filters={"parent": WORKSPACE, "parenttype": "Workspace"}, pluck="role")
+	return not roles or bool(set(frappe.get_roles()) & set(roles))

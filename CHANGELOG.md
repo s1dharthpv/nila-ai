@@ -28,7 +28,7 @@ Found by running real models against 0.1.0.
 
 ### Added
 - **Nila Admin role.** Administrators can now be System Managers or anyone with the new Nila Admin role. It has the same access as System Manager on every Nila screen and can set up providers, policies and the emergency stop, without holding System Manager. Everything that checked for System Manager now goes through one helper.
-- **Desk workspace.** A Nila AI workspace with two number cards (open findings, pending drafts), shortcuts and links to setup, review and audit screens, and a Nila AI tile on the Apps screen for System Managers.
+- **Desk workspace.** A Nila AI workspace with two number cards (open findings, pending drafts), shortcuts and links to setup, review and audit screens, and a Nila AI tile on the Apps screen. The tile follows the workspace's own roles (System Manager and Nila Admin by default), so giving a role access to the workspace also gives it the tile.
 - **Add a model.** An **Add a model** button in Nila Settings (System Managers) creates a provider from a preset: Groq, Google Gemini, OpenAI, Anthropic (Claude), Ollama Cloud, Ollama on your own network, or any OpenAI-compatible address. You enter the model name and key, it runs the 12-prompt test, and asks before switching the model on. The provider starts switched off, the key is stored in an encrypted field, and a test that gets no answer is not offered for enabling. Model names are never preset because providers rename and retire them.
 - **Findings tool.** With a model connected, people can ask about open findings in chat ("which orders were delivered but not billed?"). The tool is read-only and shows only findings for records the person may read. Add `findings_open` to a role's tools to allow it.
 
