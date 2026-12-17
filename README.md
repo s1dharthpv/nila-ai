@@ -82,7 +82,7 @@ Administrators are System Managers and anyone with the **Nila Admin** role, whic
 
 ## Support and privacy
 
-See [SUPPORT.md](SUPPORT.md) and [PRIVACY.md](PRIVACY.md).
+See [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md).
 
 ## Development
 
