@@ -91,6 +91,17 @@ class TestHousekeepingRules(unittest.TestCase):
 		self.assertIn('"aria-expanded", "true"', open_)
 		self.assertIn('"aria-expanded", "false"', close)
 
+	def test_the_orb_says_why_voice_cannot_work_in_brave_and_does_not_try(self):
+		js = (APP / "public" / "js" / "nila_orb.bundle.js").read_text()
+		self.assertIn("navigator.brave", js)
+		start = js[js.index("\t\tstartListening() {") : js.index("\t\tstopListening() {")]
+		guard = start.index("if (this.brave)")
+		self.assertIn("BRAVE_VOICE", start[guard : guard + 120])
+		# the refusal comes before any recogniser is created
+		self.assertLess(guard, start.index("new this.SR()"))
+		# a blocked speech service is explained, not reported as a generic failure
+		self.assertIn("Brave", js[js.index("network:") : js.index("network:") + 220])
+
 	def test_hooks_hold_no_scaffold_comments(self):
 		comments = [
 			line for line in (APP / "hooks.py").read_text().splitlines() if line.lstrip().startswith("#")

@@ -4,6 +4,8 @@
 	const SIZE = 84,
 		MARGIN = 16;
 	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+	const BRAVE_VOICE =
+		"Brave blocks the speech service that voice input uses, so I cannot hear you here. Use Chrome or Edge, or type your request.";
 	const FACES = {
 		idle: "happy",
 		listening: "listen",
@@ -488,6 +490,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.micBtn.hidden = this.spkBtn.hidden = !this.voiceCfg.enabled;
 			this.micBtn.disabled = !this.SR;
 			this.micBtn.title = this.SR ? "Hold to talk" : "This browser cannot recognise speech";
+			this.detectBrave();
 			try {
 				this.muted = localStorage.getItem("nila-voice-muted") === "1";
 			} catch (e) {
@@ -503,6 +506,20 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
+		/* Brave offers the speech API but blocks the speech service behind it, so every attempt fails. Say so instead of failing. */
+		detectBrave() {
+			this.brave = false;
+			const b = navigator.brave;
+			if (!b || typeof b.isBrave !== "function") return;
+			Promise.resolve(b.isBrave())
+				.then((is) => {
+					this.brave = !!is;
+					if (this.brave) this.micBtn.title = BRAVE_VOICE;
+				})
+				.catch(() => {
+					/* not Brave, or it would not say: the normal error messages still apply */
+				});
+		}
 		initVoice() {
 			const m = this.micBtn;
 			m.addEventListener("pointerdown", (e) => {
@@ -547,6 +564,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		startListening() {
 			if (!this.SR || this.rec || this.busy) return;
+			if (this.brave) {
+				this.addMsg("nila", BRAVE_VOICE);
+				return;
+			}
 			this.stopSpeech();
 			const rec = new this.SR();
 			rec.lang = this.voiceCfg.lang;
@@ -610,7 +631,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				"service-not-allowed": "This browser does not allow speech recognition here.",
 				"audio-capture": "I couldn't find a microphone.",
 				"no-speech": "I didn't hear anything. Hold the microphone button while you speak.",
-				network: "Speech recognition needs a network connection in this browser.",
+				network:
+					"This browser could not reach its speech service. Check your connection. Brave and some privacy settings block that service: use Chrome or Edge, or type.",
 			};
 			this.addMsg(
 				"nila",

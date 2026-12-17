@@ -5,6 +5,7 @@
 Found by running real models against 0.1.0.
 
 ### Fixed
+- **Voice in Brave.** Brave offers the speech API but blocks the service behind it, so the mic button failed with "Speech recognition needs a network connection" or "I didn't catch that". Nila now detects Brave, says so, and does not try. A blocked speech service in any other browser now gets a message that says what to check.
 - **Names past the first 500.** The fixed commands looked at only the first 500 customers (or items, or suppliers), so on a larger site anyone after that could not be named ("how much does X owe us" failed). The database now finds the record named in the text, checked for read permission, and names with `%` or `_` in them do not match everything. Found by loading 2,000 customers.
 - **Findings list speed.** The orb's findings list asked for a permission check on every finding each time it refreshed. It now asks once per record type and stops when the list is full: about 7 times faster with a backlog of 1,500 findings (0.8 s to 0.1 s per call).
 - **Accessibility and phones.** The orb now reports whether its panel is open (`aria-expanded`), and on a phone the orb's badge no longer floats alone beside the open panel.

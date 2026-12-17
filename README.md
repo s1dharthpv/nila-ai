@@ -77,6 +77,7 @@ Administrators are System Managers and anyone with the **Nila Admin** role, whic
 - Quotation drafts are priced by ERPNext: the customer's price list, then pricing rules. If none gives a price, the item's standard rate is used and shown. With no price at all, or a rate you ask for that a pricing rule would override, Nila says so and stages nothing.
 - Overdue invoices follow ERPNext's payment terms rule. Late deliveries are checked per item, for stock items that are not drop-shipped.
 - The prompt-injection controls are tested against a model that always obeys injected text, which shows they do not rely on the model resisting. How particular models behave is not measured.
+- Voice input needs a browser whose speech service works, such as Chrome or Edge. Brave blocks that service, so Nila says so and asks you to use another browser or type. There is no server-side speech recognition; the optional server voice is for her spoken replies only.
 - Voice is English only. Recognition is the browser's own. Her spoken voice depends on the device unless you set up the optional server voice, which sends her reply text to the endpoint you choose. Raven is the only chat-app adapter.
 
 ## Support and privacy
