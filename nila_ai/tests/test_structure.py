@@ -89,9 +89,10 @@ class TestInsideFrappe(IntegrationTestCase):
 		self.assertEqual([a["name"] for a in apps if a["name"] == "nila_ai"], ["nila_ai"])
 
 	def test_a_finding_does_not_stop_anyone_deleting_the_record_it_points_at(self):
-		from nila_ai.findings.registry import sync_checks
-
-		sync_checks()
+		if not frappe.db.exists("Nila Check", "structure_test"):
+			frappe.get_doc(
+				{"doctype": "Nila Check", "check_key": "structure_test", "title": "Structure test"}
+			).insert(ignore_permissions=True)
 		todo = frappe.get_doc({"doctype": "ToDo", "description": "referenced by a finding"}).insert(
 			ignore_permissions=True
 		)
@@ -99,7 +100,7 @@ class TestInsideFrappe(IntegrationTestCase):
 			{
 				"doctype": "Nila Finding",
 				"finding_key": f"structure|ToDo|{todo.name}",
-				"check": frappe.get_all("Nila Check", pluck="name", limit=1)[0],
+				"check": "structure_test",
 				"ref_doctype": "ToDo",
 				"ref_name": todo.name,
 				"status": "Open",
@@ -126,7 +127,9 @@ class TestInsideFrappe(IntegrationTestCase):
 				"payload": payload,
 				"payload_hash": proposals.digest(payload),
 			}
-		).insert(ignore_permissions=True)
+		)
+		doc.flags.ignore_links = True  # Quotation only exists when ERPNext is installed
+		doc.insert(ignore_permissions=True)
 		doc.db_set("owner", mine)
 		can = lambda ptype, user: frappe.has_permission("Nila Proposal", ptype, doc, user=user)  # noqa: E731
 		self.assertTrue(can("read", mine))
