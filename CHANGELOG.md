@@ -9,9 +9,14 @@ Found by running real models against 0.1.0.
 - A rate of 0 on a quotation draft (a model filling in an optional field) now means the item's standard price, not a zero-priced quotation.
 - A question with two parts ("which customers are overdue, and how much does X owe us") used to be answered by the first matching fixed command only, with the other part silently dropped. If a model is connected the whole question now goes to the model. Without a model, Nila answers the first part and says so.
 - The model is told not to add a currency symbol, because tool results carry plain numbers.
+- When a tool result has more rows than fit, the model is now told how many were shown out of how many, so its answer can say so instead of presenting a partial list as the whole.
 
 ### Added
+- **Add a model.** An **Add a model** button in Nila Settings (System Managers) creates a provider from a preset: Groq, Google Gemini, OpenAI, Anthropic (Claude), Ollama Cloud, Ollama on your own network, or any OpenAI-compatible address. You enter the model name and key, it runs the 12-prompt test, and asks before switching the model on. The provider starts switched off, the key is stored in an encrypted field, and a test that gets no answer is not offered for enabling. Model names are never preset because providers rename and retire them.
 - **Findings tool.** With a model connected, people can ask about open findings in chat ("which orders were delivered but not billed?"). The tool is read-only and shows only findings for records the person may read. Add `findings_open` to a role's tools to allow it.
+
+### Tests
+- The rule that no draft can follow a read is now checked against a model that always obeys, for every read tool that needs no arguments, including tools added later.
 
 ### Known limits (checked 2026-12-16)
 - Tested with one small local model and one hosted model (Groq gpt-oss-20b). The 0.1.1 fixes were checked on Groq: a two-part question was answered in full, the findings tool listed all four open findings correctly, and no currency symbol was added. Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.

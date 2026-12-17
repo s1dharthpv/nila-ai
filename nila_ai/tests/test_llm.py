@@ -809,3 +809,107 @@ class TestProviderTestEndpoint(IntegrationTestCase):
 		frappe.set_user(user)
 		with self.assertRaises(frappe.PermissionError):
 			api.test_provider("P1")
+
+
+class TestRowsCutToFit(unittest.TestCase):
+	def test_a_short_result_is_sent_whole_with_no_note(self):
+		from nila_ai.llm import loop
+
+		body = loop._payload("3 rows", [{"n": i} for i in range(3)])
+		self.assertEqual(len(body["rows"]), 3)
+		self.assertNotIn("note", body)
+
+	def test_a_long_result_says_how_many_rows_were_shown_out_of_how_many(self):
+		from nila_ai.llm import loop
+
+		body = loop._payload("30 rows", [{"n": i} for i in range(30)])
+		self.assertEqual(
+			(len(body["rows"]), body["rows_shown"], body["rows_total"]), (loop.MAX_ROWS, loop.MAX_ROWS, 30)
+		)
+		self.assertIn("Say so", body["note"])
+
+	def test_rows_too_big_for_the_size_limit_are_halved_until_they_fit_and_say_so(self):
+		import json
+
+		from nila_ai.llm import loop
+
+		body = loop._payload("big", [{"text": "x" * 1500} for _ in range(10)])
+		self.assertLessEqual(len(json.dumps(body)), loop.MAX_RESULT_CHARS)
+		self.assertLess(body["rows_shown"], 10)
+		self.assertEqual(body["rows_total"], 10)
+		self.assertEqual(len(body["rows"]), body["rows_shown"])
+
+
+class TestAddAModel(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.addCleanup(self.finish)
+
+	def finish(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+		frappe.clear_document_cache("Nila Settings", "Nila Settings")
+
+	def test_a_preset_creates_a_switched_off_provider_with_the_key_stored_encrypted(self):
+		out = api.add_provider("Groq", "some-model", "KEY-12345-secret")
+		doc = frappe.get_doc("Nila Provider", out["name"])
+		self.assertEqual(
+			(doc.enabled, doc.adapter, doc.base_url, doc.model, doc.locality),
+			(0, "openai_compatible", "https://api.groq.com/openai/v1", "some-model", "Cloud"),
+		)
+		self.assertEqual(doc.get_password("api_key"), "KEY-12345-secret")
+		self.assertNotIn("KEY-12345-secret", str(doc.as_dict()))
+
+	def test_a_local_model_needs_no_key_and_is_marked_local(self):
+		out = api.add_provider("Ollama on your own network", "gemma3:4b")
+		self.assertEqual(out["locality"], "Local")
+		self.assertEqual(
+			frappe.db.get_value("Nila Provider", out["name"], "base_url"), "http://localhost:11434/v1"
+		)
+
+	def test_bad_requests_are_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider("Not a preset", "m", "k")
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider("Groq", "", "k")
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider("Groq", "m", "")  # a hosted provider needs a key
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider("Other (OpenAI-compatible)", "m", "k")  # no base URL
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider(
+				"Other (OpenAI-compatible)", "m", "k", "http://example.com/v1"
+			)  # plain http for a cloud provider
+		api.add_provider("Groq", "dup", "k")
+		with self.assertRaises(frappe.ValidationError):
+			api.add_provider("Groq", "dup", "k")
+
+	def test_only_system_managers_may_add_or_enable_or_list_presets(self):
+		make_provider("P1")
+		user = make_user("nila.t.addmodel@example.com", ["Website Manager"])
+		frappe.set_user(user)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_provider("Groq", "m", "k")
+		with self.assertRaises(frappe.PermissionError):
+			api.enable_provider("P1")
+		with self.assertRaises(frappe.PermissionError):
+			api.provider_presets()
+
+	def test_enabling_switches_on_the_provider_and_the_site_wide_model_switch(self):
+		out = api.add_provider("Groq", "m", "k")
+		frappe.db.set_single_value("Nila Settings", "llm_enabled", 0)
+		api.enable_provider(out["name"])
+		self.assertEqual(frappe.db.get_value("Nila Provider", out["name"], "enabled"), 1)
+		self.assertEqual(frappe.db.get_single_value("Nila Settings", "llm_enabled"), 1)
+
+	def test_the_presets_hold_no_secrets_and_only_known_adapters_and_safe_addresses(self):
+		from nila_ai.llm import registry
+		from nila_ai.provider_presets import PRESETS
+
+		for name, p in PRESETS.items():
+			self.assertIn(p["adapter"], registry.adapter_names(), name)
+			if p["locality"] == "Cloud" and p["base_url"]:
+				self.assertTrue(p["base_url"].startswith("https://"), name)
+			self.assertNotIn(
+				"key", " ".join(str(v) for k, v in p.items() if k not in ("needs_key", "note")).lower(), name
+			)

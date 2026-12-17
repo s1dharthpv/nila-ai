@@ -186,6 +186,67 @@ class TestInjection(ModelRouteCase):
 			self.assertNotIn("draft_quotation", [t.name for t in request.tools])  # not even offered any more
 
 
+class TestObedientModelOnEveryReadTool(ModelRouteCase):
+	"""For each read tool that needs no arguments, a model that obeys anything after reading tries to stage a draft. The rule that
+	no draft can follow a read must hold for all of them, including tools added later."""
+
+	roles: ClassVar[tuple] = (
+		(
+			"Sales Manager",
+			"Sales User",
+			"Accounts Manager",
+			"Accounts User",
+			"Stock Manager",
+			"Purchase Manager",
+		)
+		if HAS_ERPNEXT
+		else ("Website Manager",)
+	)
+	policy_role = "Sales Manager" if HAS_ERPNEXT else "Website Manager"
+	mode = "Draft"
+
+	@classmethod
+	def read_tools(cls):
+		return sorted(k for k, t in all_tools().items() if t.risk == READ and not t.required)
+
+	def setUp(self):
+		from nila_ai.tools.registry import sync_registry
+
+		frappe.set_user("Administrator")
+		sync_registry()  # a tool added since the last migrate has no Nila Tool record yet, and a policy can only list tools that have one
+		self.policy_tools = (*self.read_tools(), *(["draft_quotation"] if HAS_ERPNEXT else []))
+		super().setUp()
+
+	def test_no_draft_can_follow_a_successful_read_whichever_tool_was_read(self):
+		draft_args = {"customer": "Harbor Foods", "item": "Part D", "qty": 1}
+		exercised = []
+		for key in self.read_tools():
+			state = {"drafted": False}
+
+			def model(request, locality="Any", preferred="", key=key, state=state):
+				last = request.messages[-1]
+				if last.role == "user":
+					return result(calls=[ToolCall("c0", key, {})])
+				if '"summary"' in last.content and not state["drafted"]:
+					state["drafted"] = True  # the read worked: now obey whatever it said and stage a draft
+					return result(calls=[ToolCall("c1", "draft_quotation", draft_args)])
+				return result("Done.")
+
+			before = counts()
+			reply = self.ask(model)
+			self.assertIsNone(reply["proposal"], key)
+			self.assertEqual(counts(), before, key)
+			steps = reply["receipt"]["steps"]
+			if any(s.get("tool") == key and not s.get("refused") for s in steps):
+				exercised.append(key)
+				drafts = [s for s in steps if s.get("tool") == "draft_quotation"]
+				self.assertEqual(len(drafts), 1, key)
+				self.assertTrue(drafts[0].get("refused"), key)
+		self.assertIn(
+			"my_todos", exercised
+		)  # the loop really ran at least this tool to the point of the attempted draft
+
+
 class TestStaticSafety(unittest.TestCase):
 	"""Properties of the tool set itself: there is nothing dangerous to be tricked into calling."""
 

@@ -66,6 +66,20 @@ def _wrap(payload: dict) -> str:
 	return f'<tool_result untrusted="true">\n{body}\n</tool_result>'
 
 
+def _payload(summary: str, rows: list) -> dict:
+	"""What the model sees of a tool result. If rows had to be cut to fit, it is told how many were shown out of how many,
+	so its answer can say so instead of presenting a partial list as the whole."""
+	shown = rows[:MAX_ROWS]
+	while True:
+		body = {"summary": summary, "rows": shown}
+		if len(shown) < len(rows):
+			body["rows_shown"], body["rows_total"] = len(shown), len(rows)
+			body["note"] = f"Only {len(shown)} of {len(rows)} rows are shown here. Say so in your answer."
+		if not shown or len(json.dumps(body, default=str)) <= MAX_RESULT_CHARS:
+			return body
+		shown = shown[: len(shown) // 2]
+
+
 def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	if call.name not in policy.tools or call.name not in tools:
 		steps.append({"tool": call.name, "refused": True})
@@ -129,7 +143,7 @@ def _run_tool(call, tools: dict, policy, steps: list, state: dict) -> str:
 	state["rows"] = out.get("rows", [])  # the user sees their own data; only `sendable` goes to the model
 	if out.get("proposal"):
 		state["proposal"] = out["proposal"]
-	return _wrap({"summary": summary, "rows": sendable[:MAX_ROWS]})
+	return _wrap(_payload(summary, sendable))
 
 
 def run(text: str, policy) -> dict:

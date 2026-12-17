@@ -64,6 +64,61 @@ def test_provider(name: str) -> dict:
 	return selftest.run(ProviderConfig.from_doc(frappe.get_doc("Nila Provider", name)))
 
 
+@frappe.whitelist()
+def provider_presets() -> dict:
+	"""The starting points offered by the Add a model dialog. System Managers only."""
+	frappe.only_for("System Manager")
+	from nila_ai.provider_presets import PRESETS
+
+	return PRESETS
+
+
+@frappe.whitelist(methods=["POST"])
+def add_provider(preset: str, model: str, api_key: str = "", base_url: str = "") -> dict:
+	"""Create a Nila Provider from a preset. It starts switched off: test it, then enable it. System Managers only."""
+	frappe.only_for("System Manager")
+	from nila_ai.provider_presets import PRESETS
+
+	if preset not in PRESETS:
+		frappe.throw(_("Unknown preset."))
+	cfg = PRESETS[preset]
+	model = (model or "").strip()
+	if not model:
+		frappe.throw(_("Enter the model name exactly as the provider spells it."))
+	address = (base_url or "").strip() or cfg["base_url"]
+	if not address:
+		frappe.throw(_("Enter the provider's base URL."))
+	if cfg["needs_key"] and not (api_key or "").strip():
+		frappe.throw(_("This provider needs an API key."))
+	label = f"{preset} {model}"[:60]
+	if frappe.db.exists("Nila Provider", label):
+		frappe.throw(_("A provider named {0} already exists.").format(label))
+	doc = frappe.get_doc(
+		{
+			"doctype": "Nila Provider",
+			"label": label,
+			"adapter": cfg["adapter"],
+			"base_url": address,
+			"model": model,
+			"api_key": (api_key or "").strip(),
+			"locality": cfg["locality"],
+			"enabled": 0,
+		}
+	)
+	doc.insert()
+	return {"name": doc.name, "locality": doc.locality}
+
+
+@frappe.whitelist(methods=["POST"])
+def enable_provider(name: str) -> dict:
+	"""Switch a provider on and the site-wide model switch on. System Managers only."""
+	frappe.only_for("System Manager")
+	frappe.db.set_value("Nila Provider", name, "enabled", 1)
+	frappe.db.set_single_value("Nila Settings", "llm_enabled", 1)
+	frappe.clear_document_cache("Nila Settings", "Nila Settings")
+	return {"name": name, "enabled": 1, "llm_enabled": 1}
+
+
 def _require_nila():
 	policy, reason = gate.resolve_policy(frappe.session.user)
 	if policy is None:
