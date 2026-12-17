@@ -69,6 +69,20 @@ class TestHousekeepingRules(unittest.TestCase):
 		for path in files:
 			self.assertNotIn("console.", path.read_text(), str(path.relative_to(APP)))
 
+	def test_no_empty_generated_test_or_script_files_are_kept(self):
+		"""Saving a DocType in developer mode regenerates an empty test file and an empty form script. They must not be committed."""
+		for path in (APP / "nila_ai" / "doctype").glob("*/test_*.py"):
+			self.assertIn(
+				"def test_", path.read_text(), f"{path.relative_to(APP)} is an empty generated stub"
+			)
+		for path in (APP / "nila_ai" / "doctype").glob("*/*.js"):
+			code = [
+				l
+				for l in path.read_text().splitlines()
+				if l.strip() and not l.strip().startswith(("//", "/*", "*"))
+			]
+			self.assertTrue(code, f"{path.relative_to(APP)} is an empty generated stub")
+
 	def test_hooks_hold_no_scaffold_comments(self):
 		comments = [
 			line for line in (APP / "hooks.py").read_text().splitlines() if line.lstrip().startswith("#")
