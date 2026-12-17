@@ -240,6 +240,22 @@ class TestFindingVisibility(IntegrationTestCase):
 	def test_the_findings_tool_is_read_only_and_registered(self):
 		self.assertEqual(get_tool("findings_open").risk, "Read")
 
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_a_long_backlog_costs_permission_checks_only_for_the_findings_shown(self):
+		HITS["items"] = [f"many{i}@x.com" for i in range(60)]
+		engine.run_one(KEY)
+		calls = []
+		real = frappe.has_permission
+
+		def counting(*args, **kwargs):
+			calls.append(args)
+			return real(*args, **kwargs)
+
+		with patch("frappe.has_permission", side_effect=counting):
+			shown = engine.visible_to(self.allowed, limit=5)
+		self.assertEqual(len(shown), 5)
+		self.assertLess(len(calls), 20)  # it used to check every finding, 60 or more
+
 	def test_a_check_naming_a_missing_doctype_hides_its_findings_instead_of_crashing(self):
 		with patch.dict(_REGISTRY, {KEY: dummy_check(read_doctypes=("Nila Doctype That Does Not Exist",))}):
 			self.assertEqual(

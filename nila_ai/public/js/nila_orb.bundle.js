@@ -39,6 +39,7 @@
 .orb.snap{transition:left .25s ease,top .25s ease}
 .orb:focus-visible{outline:3px solid #141922;outline-offset:4px}
 .badge{position:absolute;bottom:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#c9302c;color:#fff;font:600 11px/20px sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff;z-index:1}
+@media (max-width:520px){.orb[aria-expanded=true] .badge{visibility:hidden}}
 .caption{position:absolute;max-width:260px;background:#141922;color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;pointer-events:none;box-shadow:0 6px 20px rgba(20,25,34,.25)}
 .panel{position:absolute;pointer-events:auto;background:#fff;border:1px solid #dde3ee;border-radius:16px;box-shadow:0 18px 50px rgba(20,25,34,.2);display:flex;flex-direction:column;overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;background:linear-gradient(180deg,#f6f9ff,#fff)}
@@ -105,7 +106,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none}.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
 </style>
 <div class="caption" hidden></div>
-<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
+<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" aria-expanded="false" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
 <g transform="translate(-82 0)">
 <path class="e e-arc" d="M-27 9 Q0 -25 27 9" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
 <path class="e e-line" d="M-27 3 L27 3" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
@@ -1025,6 +1026,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		open() {
 			this.hideCaption();
 			this.panel.hidden = false;
+			this.orb.setAttribute("aria-expanded", "true");
 			this.placePanel();
 			if (!this.msgs.children.length)
 				this.addMsg(
@@ -1037,6 +1039,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		close() {
 			this.panel.hidden = true;
+			this.orb.setAttribute("aria-expanded", "false");
 			this.orb.focus();
 		}
 

@@ -118,7 +118,7 @@ jobs:
           bench --site test_site set-config allow_tests true
           # Run every module even if one fails, so a single run shows all the failures, then fail at the end.
           failed=0
-          for module in test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_phase7 test_phase8 test_llm test_policy_lint test_orb test_tts test_structure test_pricing test_admin_role; do
+          for module in test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_phase7 test_phase8 test_llm test_policy_lint test_orb test_tts test_structure test_pricing test_admin_role test_scale test_real_documents; do
             bench --site test_site run-tests --module nila_ai.tests.$module || failed=1
           done
           exit $failed
@@ -188,7 +188,7 @@ jobs:
         run: |
           bench --site test_site set-config allow_tests true
           failed=0
-          for module in test_raven_live test_phase8 test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_phase7 test_llm test_policy_lint test_orb test_tts test_structure test_pricing test_admin_role; do
+          for module in test_raven_live test_phase8 test_phase1 test_phase2 test_phase4 test_phase5 test_phase6 test_phase7 test_llm test_policy_lint test_orb test_tts test_structure test_pricing test_admin_role test_scale test_real_documents; do
             bench --site test_site run-tests --module nila_ai.tests.$module || failed=1
           done
           exit $failed

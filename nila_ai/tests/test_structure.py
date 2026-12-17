@@ -83,6 +83,14 @@ class TestHousekeepingRules(unittest.TestCase):
 			]
 			self.assertTrue(code, f"{path.relative_to(APP)} is an empty generated stub")
 
+	def test_the_orb_tells_assistive_technology_whether_its_panel_is_open(self):
+		js = (APP / "public" / "js" / "nila_orb.bundle.js").read_text()
+		self.assertIn('aria-expanded="false"', js)  # closed when it first appears
+		open_ = js[js.index("\t\topen() {") : js.index("\t\tclose() {")]
+		close = js[js.index("\t\tclose() {") : js.index("\t\taddMsg(")]
+		self.assertIn('"aria-expanded", "true"', open_)
+		self.assertIn('"aria-expanded", "false"', close)
+
 	def test_hooks_hold_no_scaffold_comments(self):
 		comments = [
 			line for line in (APP / "hooks.py").read_text().splitlines() if line.lstrip().startswith("#")

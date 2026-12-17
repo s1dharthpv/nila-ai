@@ -7,6 +7,9 @@ import re
 from dataclasses import dataclass, field
 
 import frappe
+from frappe.query_builder.functions import Concat, IfNull, Length
+from pypika import Order
+from pypika.terms import ValueWrapper
 
 
 @dataclass
@@ -18,16 +21,31 @@ class Route:
 
 
 def find_entity(text: str, doctype: str, title_field: str) -> str | None:
-	"""The longest record name or title (among those this user may read) that appears in the text."""
+	"""The longest record name or title (among those this user may read) that appears in the text.
+
+	The database finds the records whose name or title occurs inside the text, so a site with many thousands of customers
+	is searched in full, not just its first few hundred. Each candidate is then checked exactly, and for read permission."""
 	if not frappe.has_permission(doctype, "read"):
 		return None
-	rows = frappe.get_list(doctype, fields=["name", title_field], limit_page_length=500)
-	lowered, best = text.lower(), None
-	for row in rows:
-		for key in (row.get(title_field), row["name"]):
-			if key and key.lower() in lowered and (best is None or len(key) > len(best[0])):
-				best = (key, row["name"])
-	return best[1] if best else None
+	table = frappe.qb.DocType(doctype)
+	title = table[title_field] if frappe.get_meta(doctype).has_field(title_field) else table.name
+	pattern_title, pattern_name = Concat("%", title, "%"), Concat("%", table.name, "%")
+	rows = (
+		frappe.qb.from_(table)
+		.select(table.name, title)
+		.where(ValueWrapper(text).like(pattern_title) | ValueWrapper(text).like(pattern_name))
+		.orderby(Length(IfNull(title, "")), order=Order.desc)
+		.orderby(Length(table.name), order=Order.desc)
+		.limit(25)
+		.run()
+	)
+	lowered = text.lower()
+	for name, title in rows:
+		if any(key and key.lower() in lowered for key in (title, name)) and frappe.has_permission(
+			doctype, "read", name
+		):
+			return name
+	return None
 
 
 def _days(t: str, default: int) -> int:
