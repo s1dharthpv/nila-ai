@@ -153,22 +153,22 @@ def reconcile(check_key: str, severity: str, hits: dict, close_missing: bool) ->
 	return fresh
 
 
-# ---------- who may see what ----------
-
-
-def can_see(user: str, finding: dict, registry: dict | None = None) -> bool:
+def can_see(user: str, finding: dict, registry: dict | None = None, seen: dict | None = None) -> bool:
+	"""`seen` remembers doctype-level answers for one listing, so they are asked once, not once per finding."""
 	registry = registry or all_checks()
 	check = registry.get(finding["check"])
 	if not check:
 		return False
+	seen = {} if seen is None else seen
 	for doctype in check.read_doctypes:
-		try:
-			if not frappe.has_permission(doctype, "read", user=user):
-				return False
-		except frappe.DoesNotExistError:
-			return (
-				False  # a doctype this check names is not on this site (for example an app was uninstalled)
-			)
+		if doctype not in seen:
+			try:
+				allowed = frappe.has_permission(doctype, "read", user=user)
+			except frappe.DoesNotExistError:
+				allowed = False  # a doctype this check names is not on this site (for example an app was uninstalled)
+			seen[doctype] = bool(allowed)
+		if not seen[doctype]:
+			return False
 	if finding.get("ref_doctype") and finding.get("ref_name"):
 		try:
 			return bool(frappe.has_permission(finding["ref_doctype"], "read", finding["ref_name"], user=user))
@@ -200,11 +200,18 @@ def visible_to(user: str, include_resolved: bool = False, limit: int = 100) -> l
 		limit_page_length=500,
 	)
 	registry = all_checks()
-	out = [r for r in rows if can_see(user, r, registry)]
-	out.sort(key=lambda r: SEVERITY_ORDER.get(r["severity"], 3))
-	for r in out:
-		r["can_draft_fix"] = bool(registry.get(r["check"]) and registry[r["check"]].fix_tool)
-	return out[:limit]
+	# Most severe first, then most recently seen. Checking in that order lets the loop stop once the list is full, so a long
+	# backlog does not cost a permission check per finding.
+	rows.sort(key=lambda r: SEVERITY_ORDER.get(r["severity"], 3))
+	seen: dict = {}
+	out = []
+	for r in rows:
+		if len(out) >= limit:
+			break
+		if can_see(user, r, registry, seen):
+			r["can_draft_fix"] = bool(registry.get(r["check"]) and registry[r["check"]].fix_tool)
+			out.append(r)
+	return out
 
 
 def _owned(finding_name: str) -> dict:
@@ -218,9 +225,6 @@ def _owned(finding_name: str) -> dict:
 	if not row or not can_see(frappe.session.user, row):
 		raise NilaError("That finding was not found.")  # same message for hidden and missing
 	return row
-
-
-# ---------- actions by a person ----------
 
 
 def acknowledge(finding_name: str) -> dict:

@@ -12,7 +12,7 @@ from nila_ai import api, proposals
 from nila_ai.findings import engine
 from nila_ai.findings.registry import _REGISTRY, MAX_HITS, Check, Hit, sync_checks
 from nila_ai.tests.test_phase1 import HAS_ERPNEXT, make_policy, make_user, set_enabled
-from nila_ai.tools.registry import NilaError, sync_registry
+from nila_ai.tools.registry import NilaError, get_tool, sync_registry
 
 # ERPNext's roles when ERPNext is installed, core Frappe roles otherwise (the tests that need Sales Invoice are skipped without it).
 ALLOWED_ROLE = "Accounts Manager" if HAS_ERPNEXT else "Website Manager"
@@ -216,6 +216,46 @@ class TestFindingVisibility(IntegrationTestCase):
 		with self.assertRaises(NilaError):
 			self.as_user(self.allowed, api.snooze_finding, fkey("a@x.com"), 0)
 
+	def run_tool(self, user, arguments):
+		frappe.set_user(user)
+		try:
+			return get_tool("findings_open").handler(arguments)
+		finally:
+			frappe.set_user("Administrator")
+
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_the_findings_tool_lists_only_what_the_person_may_see(self):
+		allowed = self.run_tool(self.allowed, {})
+		self.assertIn(KEY, [r["check"] for r in allowed["rows"]])
+		self.assertEqual(allowed["source"], "Nila Finding")
+		self.assertEqual([r for r in self.run_tool(self.denied, {})["rows"] if r["check"] == KEY], [])
+
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_the_findings_tool_filters_by_check_and_rejects_an_unknown_one(self):
+		self.assertTrue(self.run_tool(self.allowed, {"check": KEY})["rows"])
+		self.assertIn("no open", self.run_tool(self.allowed, {"check": "negative_stock"})["text"].lower())
+		with self.assertRaises(NilaError):
+			self.run_tool(self.allowed, {"check": "not_a_check"})
+
+	def test_the_findings_tool_is_read_only_and_registered(self):
+		self.assertEqual(get_tool("findings_open").risk, "Read")
+
+	@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext for Sales Invoice")
+	def test_a_long_backlog_costs_permission_checks_only_for_the_findings_shown(self):
+		HITS["items"] = [f"many{i}@x.com" for i in range(60)]
+		engine.run_one(KEY)
+		calls = []
+		real = frappe.has_permission
+
+		def counting(*args, **kwargs):
+			calls.append(args)
+			return real(*args, **kwargs)
+
+		with patch("frappe.has_permission", side_effect=counting):
+			shown = engine.visible_to(self.allowed, limit=5)
+		self.assertEqual(len(shown), 5)
+		self.assertLess(len(calls), 20)  # it used to check every finding, 60 or more
+
 	def test_a_check_naming_a_missing_doctype_hides_its_findings_instead_of_crashing(self):
 		with patch.dict(_REGISTRY, {KEY: dummy_check(read_doctypes=("Nila Doctype That Does Not Exist",))}):
 			self.assertEqual(
@@ -334,3 +374,263 @@ class TestDeliveredNotBilledFix(IntegrationTestCase):
 			proposals.check_payload({"mapper": "delete_everything", "source_name": "x"})
 		with self.assertRaises(NilaError):
 			proposals.check_payload({"mapper": "sales_order_to_invoice", "source_name": "x", "extra": 1})
+
+
+@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext")
+class TestCreditLimitCheck(unittest.TestCase):
+	"""The check uses ERPNext's own limit and balance rules; these tests stand in for those two helpers."""
+
+	def hits(self, limit, owed, bypass=False, pairs=(("Acme", "Demo Co"),)):
+		from nila_ai.findings import checks
+
+		with (
+			patch("nila_ai.findings.checks._credit_candidates", return_value=list(pairs)),
+			patch(
+				"erpnext.selling.doctype.customer.customer.get_credit_limit_settings",
+				return_value=(limit, bypass),
+			),
+			patch(
+				"erpnext.selling.doctype.customer.customer.get_customer_outstanding", return_value=owed
+			) as out,
+		):
+			return [h.message for h in checks.over_credit_limit(0)], out
+
+	def test_over_the_limit_is_a_finding_that_names_the_company(self):
+		messages, _out = self.hits(1000.0, 1500.0)
+		self.assertEqual(len(messages), 1)
+		self.assertIn("1,500.00", messages[0])
+		self.assertIn("1,000.00", messages[0])
+		self.assertIn("(Demo Co)", messages[0])
+
+	def test_at_or_under_the_limit_is_not(self):
+		self.assertEqual(self.hits(1000.0, 1000.0)[0], [])
+		self.assertEqual(self.hits(1000.0, 10.0)[0], [])
+
+	def test_no_limit_means_no_check_and_no_balance_lookup(self):
+		messages, out = self.hits(0.0, 99999.0)
+		self.assertEqual(messages, [])
+		out.assert_not_called()
+
+	def test_a_bypassed_sales_order_check_is_passed_on_to_the_balance(self):
+		_messages, out = self.hits(1000.0, 10.0, bypass=True)
+		self.assertTrue(out.call_args.kwargs["ignore_outstanding_sales_order"])
+
+
+def invoice(**kw):
+	values = {
+		"outstanding_amount": 100.0,
+		"due_date": "2026-01-01",
+		"is_pos": 0,
+		"party_account_currency": "INR",
+		"currency": "INR",
+		"disable_rounded_total": 0,
+		"grand_total": 100.0,
+		"rounded_total": 100.0,
+		"base_grand_total": 100.0,
+		"base_rounded_total": 100.0,
+	}
+	values.update(kw)
+	return values
+
+
+def term(due, amount, base=None):
+	return {
+		"due_date": due,
+		"payment_amount": amount,
+		"base_payment_amount": amount if base is None else base,
+	}
+
+
+class TestOverdueByPaymentTerms(unittest.TestCase):
+	"""ERPNext marks an invoice with payment terms overdue when less has been paid than the terms already due add up to."""
+
+	CUTOFF = "2026-03-01"
+
+	def since(self, inv, schedule):
+		from nila_ai.findings.checks import _invoice_is_past_due
+
+		return _invoice_is_past_due(inv, schedule, self.CUTOFF)
+
+	def test_without_terms_the_due_date_decides(self):
+		self.assertEqual(self.since(invoice(due_date="2026-02-01"), []), "2026-02-01")
+		self.assertEqual(self.since(invoice(due_date="2026-03-02"), []), "")
+		self.assertEqual(
+			self.since(invoice(due_date="2026-02-01", is_pos=1), [term("2026-03-05", 100)]), "2026-02-01"
+		)
+
+	def test_a_fully_paid_invoice_is_never_overdue(self):
+		self.assertEqual(self.since(invoice(outstanding_amount=0, due_date="2026-01-01"), []), "")
+
+	def test_a_term_not_yet_due_does_not_make_the_invoice_overdue(self):
+		inv = invoice(outstanding_amount=100)
+		self.assertEqual(self.since(inv, [term("2026-02-01", 40), term("2026-06-01", 60)]), "2026-02-01")
+		paid_first = invoice(outstanding_amount=60)  # the first 40 is paid, the 60 is not due yet
+		self.assertEqual(self.since(paid_first, [term("2026-02-01", 40), term("2026-06-01", 60)]), "")
+
+	def test_paying_less_than_the_due_terms_is_overdue_and_the_date_is_the_earliest_unmet_term(self):
+		inv = invoice(outstanding_amount=70)  # 30 paid, 40 was due
+		self.assertEqual(self.since(inv, [term("2026-01-15", 40), term("2026-02-15", 60)]), "2026-01-15")
+		both_due = invoice(outstanding_amount=60)  # 40 paid, but 100 is due
+		self.assertEqual(self.since(both_due, [term("2026-01-15", 40), term("2026-02-15", 60)]), "2026-01-15")
+
+	def test_a_term_due_on_the_cutoff_day_is_not_yet_late_by_n_days(self):
+		self.assertEqual(self.since(invoice(), [term("2026-03-01", 100)]), "")
+		self.assertEqual(self.since(invoice(), [term("2026-02-28", 100)]), "2026-02-28")
+
+	def test_when_the_party_account_currency_differs_the_base_amounts_are_compared(self):
+		inv = invoice(
+			party_account_currency="USD", currency="INR", base_rounded_total=1200.0, outstanding_amount=1200.0
+		)
+		self.assertEqual(self.since(inv, [term("2026-01-01", 100, base=1200.0)]), "2026-01-01")
+		paid = invoice(
+			party_account_currency="USD", currency="INR", base_rounded_total=1200.0, outstanding_amount=600.0
+		)
+		self.assertEqual(self.since(paid, [term("2026-01-01", 100, base=500.0)]), "")
+
+	def test_the_unrounded_total_is_used_when_rounding_is_off(self):
+		inv = invoice(disable_rounded_total=1, grand_total=99.5, rounded_total=100.0, outstanding_amount=49.5)
+		self.assertEqual(self.since(inv, [term("2026-01-01", 50)]), "")  # 50 paid of a 50 term
+
+
+@unittest.skipUnless(HAS_ERPNEXT, "needs ERPNext")
+class TestOverdueAgreesWithErpnext(unittest.TestCase):
+	def test_what_nila_flags_is_what_erpnext_calls_overdue_apart_from_netted_credit_notes(self):
+		from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
+			get_total_in_party_account_currency,
+			is_overdue,
+		)
+
+		from nila_ai.findings import checks
+
+		flagged = {h.ref_name for h in checks.overdue_invoice(0)}
+		erpnext_says = set()
+		customers = {}
+		for name in frappe.get_all(
+			"Sales Invoice",
+			filters={
+				"docstatus": 1,
+				"is_return": 0,
+				"is_internal_customer": 0,
+				"outstanding_amount": [">", 0],
+			},
+			pluck="name",
+		):
+			doc = frappe.get_doc("Sales Invoice", name)
+			customers[name] = doc.customer
+			if is_overdue(doc, get_total_in_party_account_currency(doc)):
+				erpnext_says.add(name)
+		self.assertLessEqual(flagged, erpnext_says)
+		for name in erpnext_says - flagged:  # skipped only because the customer owes nothing net
+			net = frappe.db.sql(
+				"select sum(outstanding_amount * conversion_rate) from `tabSales Invoice` where docstatus = 1 and customer = %s",
+				customers[name],
+			)[0][0]
+			self.assertLessEqual(net or 0, 0, name)
+
+
+class TestCreditCandidatesFilter(unittest.TestCase):
+	"""A customer is only worth a balance lookup if ERPNext could find a limit for it: the Customer's own, the Customer Group's,
+	or the Company's."""
+
+	def applies(self, customer, company, own=(), group_of=None, group_limits=(), company_limits=()):
+		from nila_ai.findings.checks import _limit_applies
+
+		return _limit_applies(
+			customer, company, set(own), group_of or {}, set(group_limits), set(company_limits)
+		)
+
+	def test_a_customer_with_no_applicable_limit_is_skipped(self):
+		self.assertFalse(self.applies("A", "Co"))
+		self.assertFalse(
+			self.applies("A", "Co", own=[("B", "Co")], group_of={"A": "G"}, group_limits=[("G", "Other")])
+		)
+
+	def test_each_place_a_limit_can_live_makes_the_customer_a_candidate(self):
+		self.assertTrue(self.applies("A", "Co", own=[("A", "Co")]))
+		self.assertTrue(self.applies("A", "Co", group_of={"A": "G"}, group_limits=[("G", "Co")]))
+		self.assertTrue(self.applies("A", "Co", company_limits=["Co"]))
+
+	def test_a_limit_for_another_company_does_not_count(self):
+		self.assertFalse(self.applies("A", "Co", own=[("A", "Elsewhere")], company_limits=["Elsewhere"]))
+
+
+@unittest.skipUnless(
+	HAS_ERPNEXT and frappe.db.exists("Company", "Demo Traders") and frappe.db.exists("Item", "Part D"),
+	"needs the Demo Traders dev data",
+)
+class TestLateDeliveryPerItem(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		from nila_ai.tests import seed as sd
+
+		self.sd = sd
+		self.customer = "T Late Customer"
+		if not frappe.db.exists("Customer", self.customer):
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": self.customer,
+					"customer_group": sd.first_leaf("Customer Group"),
+					"territory": sd.first_leaf("Territory"),
+				}
+			).insert(ignore_permissions=True)
+		self.addCleanup(frappe.db.rollback)
+
+	def late(self, order):
+		from nila_ai.findings import checks
+
+		return [h for h in checks.delivery_overdue(7) if h.ref_name == order.name]
+
+	def test_an_undelivered_stock_item_past_its_date_is_flagged_and_names_the_item(self):
+		order = self.sd.so(self.customer, "Part D", 2, 90, 20)  # due 17 days ago
+		hits = self.late(order)
+		self.assertEqual(len(hits), 1)
+		self.assertIn("Part D", hits[0].message)
+		self.assertIn("0 of 2 delivered", hits[0].message)
+
+	def test_a_delivered_order_is_not_flagged(self):
+		order = self.sd.so(self.customer, "Part D", 2, 90, 20)
+		self.sd.dn_from(order, 15)
+		self.assertEqual(self.late(order), [])
+
+	def test_an_order_not_late_by_n_days_yet_is_not_flagged(self):
+		self.assertEqual(self.late(self.sd.so(self.customer, "Part D", 2, 90, 5)), [])  # due 2 days ago
+
+	def test_only_the_undelivered_item_of_a_part_delivered_order_is_named(self):
+		from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
+
+		from nila_ai.tests.seed import COMPANY, ITEMS
+
+		first, second = [code for code, _rate in ITEMS][:2]
+		day = add_days(nowdate(), -20)
+		rows = [
+			{"item_code": code, "qty": 1, "rate": 10, "delivery_date": add_days(day, 3)}
+			for code in (first, second)
+		]
+		order = frappe.get_doc(
+			{
+				"doctype": "Sales Order",
+				"customer": self.customer,
+				"company": COMPANY,
+				"transaction_date": day,
+				"delivery_date": add_days(day, 3),
+				"items": rows,
+			}
+		).insert(ignore_permissions=True)
+		order.submit()
+		note = make_delivery_note(order.name)
+		note.items = [row for row in note.items if row.item_code == first]
+		note.set_posting_time = 1
+		note.posting_date = add_days(nowdate(), -15)
+		note.insert(ignore_permissions=True)
+		note.submit()
+		hits = self.late(order)
+		self.assertEqual(len(hits), 1)
+		self.assertIn(second, hits[0].message)
+		self.assertNotIn(f"{first} was due", hits[0].message)
+		self.assertNotIn("more", hits[0].message)  # only one late item, not two
+
+	def test_an_order_that_skips_the_delivery_note_is_not_flagged(self):
+		order = self.sd.so(self.customer, "Part D", 2, 90, 20)
+		frappe.db.set_value("Sales Order", order.name, {"order_type": "Maintenance", "skip_delivery_note": 1})
+		self.assertEqual(self.late(order), [])

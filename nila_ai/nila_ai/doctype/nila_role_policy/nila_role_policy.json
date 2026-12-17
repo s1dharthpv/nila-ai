@@ -1,7 +1,6 @@
 {
  "actions": [],
  "allow_bulk_edit": 1,
- "allow_rename": 1,
  "autoname": "field:role",
  "creation": "2026-12-11 16:25:29.261347",
  "doctype": "DocType",
@@ -38,7 +37,7 @@
   },
   {
    "default": "Read",
-   "description": "Read: answers only. Draft: may also stage proposals that a person applies.",
+   "description": "Read: answers only. Draft: may also stage drafts.",
    "fieldname": "mode",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -71,7 +70,7 @@
   },
   {
    "default": "Any",
-   "description": "Local only keeps this role's questions on models running on your own network.",
+   "description": "Local only keeps questions on your network.",
    "fieldname": "allowed_locality",
    "fieldtype": "Select",
    "label": "Allowed model locality",
@@ -93,7 +92,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 16:46:23.576686",
+ "modified": "2026-12-17 11:33:42.599044",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Role Policy",
@@ -111,11 +110,24 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Nila Admin",
+   "share": 1,
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }

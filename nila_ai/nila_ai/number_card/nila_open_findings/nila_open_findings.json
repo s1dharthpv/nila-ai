@@ -1,0 +1,23 @@
+{
+ "creation": "2026-12-17 11:02:23.255661",
+ "currency": "INR",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "document_type": "Nila Finding",
+ "filters_json": "[[\"Nila Finding\", \"status\", \"=\", \"Open\", false]]",
+ "function": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Nila Open Findings",
+ "modified": "2026-12-17 11:02:23.255661",
+ "modified_by": "Administrator",
+ "module": "Nila AI",
+ "name": "Nila Open Findings",
+ "owner": "Administrator",
+ "report_function": "Sum",
+ "show_full_number": 0,
+ "show_percentage_stats": 0,
+ "stats_time_interval": "Daily",
+ "type": "Document Type"
+}

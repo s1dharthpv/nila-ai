@@ -97,6 +97,13 @@ def validate_args(tool_: Tool, args: dict) -> dict:
 				raise NilaError(f"{name} must be a whole number")
 			if not spec.get("min", -(10**9)) <= value <= spec.get("max", 10**9):
 				raise NilaError(f"{name} is out of range")
+		elif spec.get("type") == "number":
+			try:
+				value = float(value)
+			except TypeError, ValueError:
+				raise NilaError(f"{name} must be a number")
+			if not spec.get("min", -(10**9)) <= value <= spec.get("max", 10**9):
+				raise NilaError(f"{name} is out of range")
 		else:
 			value = str(value).strip()[:200]
 			if spec.get("enum") and value not in spec["enum"]:

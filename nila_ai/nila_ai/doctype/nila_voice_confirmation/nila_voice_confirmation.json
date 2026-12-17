@@ -1,7 +1,6 @@
 {
  "actions": [],
  "allow_bulk_edit": 1,
- "allow_rename": 1,
  "autoname": "hash",
  "creation": "2026-12-15 17:38:30.108680",
  "doctype": "DocType",
@@ -85,7 +84,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 17:38:30.108680",
+ "modified": "2026-12-17 11:33:40.902972",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Voice Confirmation",
@@ -100,6 +99,16 @@
    "read": 1,
    "report": 1,
    "role": "System Manager",
+   "share": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Nila Admin",
    "share": 1
   }
  ],

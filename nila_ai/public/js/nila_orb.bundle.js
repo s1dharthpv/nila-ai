@@ -1,10 +1,11 @@
-/* Nila AI desk orb. The face is the glassy robot bubble in public/images/nila_orb*.png (from the approved Nila robot design).
-   Built into a hashed bundle by bench build. All server calls go through frappe.call, which adds the CSRF token. */
+/* Nila AI desk orb. All server calls go through frappe.call, which adds the CSRF token. */
 (function () {
 	"use strict";
 	const SIZE = 84,
 		MARGIN = 16;
 	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+	const BRAVE_VOICE =
+		"Brave blocks the speech service that voice input uses, so I cannot hear you here. Use Chrome or Edge, or type your request.";
 	const FACES = {
 		idle: "happy",
 		listening: "listen",
@@ -40,6 +41,7 @@
 .orb.snap{transition:left .25s ease,top .25s ease}
 .orb:focus-visible{outline:3px solid #141922;outline-offset:4px}
 .badge{position:absolute;bottom:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#c9302c;color:#fff;font:600 11px/20px sans-serif;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff;z-index:1}
+@media (max-width:520px){.orb[aria-expanded=true] .badge{visibility:hidden}}
 .caption{position:absolute;max-width:260px;background:#141922;color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;pointer-events:none;box-shadow:0 6px 20px rgba(20,25,34,.25)}
 .panel{position:absolute;pointer-events:auto;background:#fff;border:1px solid #dde3ee;border-radius:16px;box-shadow:0 18px 50px rgba(20,25,34,.2);display:flex;flex-direction:column;overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;background:linear-gradient(180deg,#f6f9ff,#fff)}
@@ -106,7 +108,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none}.orb.snap{transition:none}.orb .body,.orb .ring,.orb .ticks{animation:none!important;transition:none}}
 </style>
 <div class="caption" hidden></div>
-<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
+<button class="orb" type="button" aria-label="Nila assistant" aria-haspopup="dialog" aria-expanded="false" data-state="idle"><span class="ring" aria-hidden="true"></span><span class="body"><img src="/assets/nila_ai/images/nila_orb.png?v=2" srcset="/assets/nila_ai/images/nila_orb.png?v=2 1x, /assets/nila_ai/images/nila_orb@2x.png?v=2 2x" alt="" width="84" height="84" draggable="false"><svg class="face" viewBox="0 0 720 720" aria-hidden="true"><g transform="translate(382.7 329.75) rotate(-7.9)"><g class="look">
 <g transform="translate(-82 0)">
 <path class="e e-arc" d="M-27 9 Q0 -25 27 9" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
 <path class="e e-line" d="M-27 3 L27 3" fill="none" stroke="#7cc0fb" stroke-width="12" stroke-linecap="round"/>
@@ -240,7 +242,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- position ---------- */
 		loadPos() {
 			let p = null;
 			try {
@@ -340,7 +341,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- pointer / keyboard ---------- */
 		onDown(e) {
 			if (e.pointerType === "mouse" && e.button !== 0) return;
 			this.drag = {
@@ -405,7 +405,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			}
 		}
 
-		/* ---------- state ---------- */
 		setState(s) {
 			if (s === "alert" && this.state === "alert") return; // a refresh must not re-startle the face
 			this.state = s;
@@ -476,7 +475,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.cap.hidden = true;
 		}
 
-		/* ---------- setup ---------- */
 		setup(config) {
 			this.enabled = !!(config && config.enabled);
 			this.chipTexts = (config && config.chips) || [];
@@ -492,6 +490,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			this.micBtn.hidden = this.spkBtn.hidden = !this.voiceCfg.enabled;
 			this.micBtn.disabled = !this.SR;
 			this.micBtn.title = this.SR ? "Hold to talk" : "This browser cannot recognise speech";
+			this.detectBrave();
 			try {
 				this.muted = localStorage.getItem("nila-voice-muted") === "1";
 			} catch (e) {
@@ -507,7 +506,20 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			});
 		}
 
-		/* ---------- voice: browser speech in, browser speech out, nothing recorded by Nila ---------- */
+		/* Brave offers the speech API but blocks the speech service behind it, so every attempt fails. Say so instead of failing. */
+		detectBrave() {
+			this.brave = false;
+			const b = navigator.brave;
+			if (!b || typeof b.isBrave !== "function") return;
+			Promise.resolve(b.isBrave())
+				.then((is) => {
+					this.brave = !!is;
+					if (this.brave) this.micBtn.title = BRAVE_VOICE;
+				})
+				.catch(() => {
+					/* not Brave, or it would not say: the normal error messages still apply */
+				});
+		}
 		initVoice() {
 			const m = this.micBtn;
 			m.addEventListener("pointerdown", (e) => {
@@ -552,6 +564,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		startListening() {
 			if (!this.SR || this.rec || this.busy) return;
+			if (this.brave) {
+				this.addMsg("nila", BRAVE_VOICE);
+				return;
+			}
 			this.stopSpeech();
 			const rec = new this.SR();
 			rec.lang = this.voiceCfg.lang;
@@ -615,7 +631,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 				"service-not-allowed": "This browser does not allow speech recognition here.",
 				"audio-capture": "I couldn't find a microphone.",
 				"no-speech": "I didn't hear anything. Hold the microphone button while you speak.",
-				network: "Speech recognition needs a network connection in this browser.",
+				network:
+					"This browser could not reach its speech service. Check your connection. Brave and some privacy settings block that service: use Chrome or Edge, or type.",
 			};
 			this.addMsg(
 				"nila",
@@ -875,7 +892,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			return d;
 		}
 
-		/* ---------- findings ---------- */
 		setTab(name) {
 			this.tab = name;
 			const finds = name === "finds";
@@ -1026,13 +1042,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 			live.forEach((f) => this.finds.appendChild(this.findingCard(f)));
 		}
 
-		/* ---------- chat ---------- */
 		toggle() {
 			this.panel.hidden ? this.open() : this.close();
 		}
 		open() {
 			this.hideCaption();
 			this.panel.hidden = false;
+			this.orb.setAttribute("aria-expanded", "true");
 			this.placePanel();
 			if (!this.msgs.children.length)
 				this.addMsg(
@@ -1045,6 +1061,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 		}
 		close() {
 			this.panel.hidden = true;
+			this.orb.setAttribute("aria-expanded", "false");
 			this.orb.focus();
 		}
 
@@ -1291,7 +1308,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3b55
 	}
 	customElements.define("nila-assistant", NilaAssistant);
 
-	/* ---------- mount: only when the server says this user may use Nila ---------- */
 	function start() {
 		const cfg = window.frappe && frappe.boot && frappe.boot.nila;
 		if (

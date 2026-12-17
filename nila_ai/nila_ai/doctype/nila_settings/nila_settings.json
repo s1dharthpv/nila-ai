@@ -38,7 +38,7 @@
  "fields": [
   {
    "default": "0",
-   "description": "Master switch. When off, every request is refused.",
+   "description": "Master switch.",
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enable Nila AI"
@@ -87,7 +87,7 @@
   },
   {
    "default": "1",
-   "description": "Stores each request body so an admin can see exactly what left the site. Purged with the log retention period.",
+   "description": "Keep each request body so admins can audit it.",
    "fieldname": "record_model_calls",
    "fieldtype": "Check",
    "label": "Record what is sent to models (flight recorder)"
@@ -99,28 +99,28 @@
   },
   {
    "default": "1",
-   "description": "Off hides every draft tool, so nothing new can be staged and staged drafts can no longer be applied. Reading still works.",
+   "description": "Off hides draft tools and blocks applying.",
    "fieldname": "drafts_enabled",
    "fieldtype": "Check",
    "label": "Allow drafts"
   },
   {
    "default": "1",
-   "description": "Off stops the scheduled and on-demand checks. Existing findings stay as they are.",
+   "description": "Off stops scheduled and on-demand checks.",
    "fieldname": "checks_enabled",
    "fieldtype": "Check",
    "label": "Run daily checks"
   },
   {
    "default": "20000",
-   "description": "A request that has used more than this across its model calls is stopped. 0 means no limit.",
+   "description": "0 means no limit.",
    "fieldname": "max_tokens_per_request",
    "fieldtype": "Int",
    "label": "Model token budget per request"
   },
   {
    "default": "0",
-   "description": "In the currency of your provider price fields. 0 means no cap. Based on the estimated cost in Nila Log.",
+   "description": "0 means no cap. In your provider price currency.",
    "fieldname": "monthly_cost_cap",
    "fieldtype": "Float",
    "label": "Monthly model cost cap"
@@ -132,13 +132,13 @@
   },
   {
    "default": "en-IN",
-   "description": "BCP 47 tag the browser uses to recognise speech, for example en-IN, en-US or en-GB. English only in this version.",
+   "description": "BCP 47 tag, for example en-IN.",
    "fieldname": "voice_language",
    "fieldtype": "Data",
    "label": "Speech language"
   },
   {
-   "description": "Optional. Part of the name of a voice installed in the person's browser, for example Aria, Jenny, Neerja or Samantha. Nila prefers a young-sounding female voice when this is empty or not found.",
+   "description": "Part of an installed browser voice name. Empty picks the best match.",
    "fieldname": "voice_name",
    "fieldtype": "Data",
    "label": "Preferred voice name"
@@ -149,16 +149,15 @@
    "label": "Raven chat"
   },
   {
-   "description": "Optional. The name of a bot you created in Raven (leave Is AI Bot off). People can then message Nila in a direct message and she answers in the same conversation, never in channels. Empty means off.",
+   "description": "Name of a Raven bot. Empty means off.",
    "fieldname": "raven_bot",
    "fieldtype": "Data",
    "label": "Raven bot name"
   },
   {
-   "description": "Gives Nila one fixed voice in every browser. Her replies are sent to this endpoint as text and played back as audio. Empty or switched off: each browser's own voice is used.",
    "fieldname": "tts_section",
    "fieldtype": "Section Break",
-   "label": "Server-side voice (optional)"
+   "label": "Server voice (optional)"
   },
   {
    "default": "0",
@@ -167,22 +166,20 @@
    "label": "Use a server-side voice"
   },
   {
-   "description": "For example https://api.example.com/v1. Nila posts to /audio/speech (the OpenAI-style speech endpoint, which many hosted and self-hosted servers offer).",
+   "description": "Nila posts to /audio/speech.",
    "fieldname": "tts_base_url",
    "fieldtype": "Data",
    "label": "Base URL"
   },
   {
-   "description": "Exactly as the provider spells it.",
    "fieldname": "tts_model",
    "fieldtype": "Data",
-   "label": "Model"
+   "label": "Voice model"
   },
   {
-   "description": "The provider's voice name or id.",
    "fieldname": "tts_voice",
    "fieldtype": "Data",
-   "label": "Voice"
+   "label": "Voice name"
   },
   {
    "fieldname": "tts_api_key",
@@ -198,7 +195,7 @@
   },
   {
    "default": "Cloud",
-   "description": "Local means a server on your own network (private addresses allowed). Roles limited to local models, or with fields withheld from models, only use a Local voice.",
+   "description": "Local means your own network.",
    "fieldname": "tts_locality",
    "fieldtype": "Select",
    "label": "Where it runs",
@@ -216,7 +213,7 @@
  "issingle": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-16 11:45:04.690939",
+ "modified": "2026-12-17 11:33:43.079284",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Settings",
@@ -231,11 +228,22 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Nila Admin",
+   "share": 1,
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }

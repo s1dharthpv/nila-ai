@@ -7,11 +7,16 @@ from nila_ai import settings
 
 
 def daily():
-	run_checks()
-	score_shadow()
+	"""Light housekeeping, on the normal queue."""
 	expire_proposals()
 	expire_voice_confirmations()
 	purge_logs()
+
+
+def daily_long():
+	"""The checks scan invoices, orders and customers, so they run on the long queue."""
+	run_checks()
+	score_shadow()
 
 
 def expire_voice_confirmations():

@@ -23,6 +23,10 @@ class TestPolicyLint(IntegrationTestCase):
 			if tool.risk == "Draft":
 				self.assertTrue(tool.creates, f"{key} is a draft tool but declares nothing it creates")
 
+	def test_the_findings_tool_is_not_warned_about_a_role_that_cannot_read_findings_directly(self):
+		self.assertFalse(role_can("Sales Manager", "Nila Finding", "read"))
+		self.assertEqual(lint("Sales Manager", ["findings_open"]), [])
+
 	def test_role_without_read_is_warned(self):
 		self.assertFalse(role_can("Manufacturing User", "Sales Invoice", "read"))
 		warnings = lint("Manufacturing User", ["sales_invoices_unpaid"])

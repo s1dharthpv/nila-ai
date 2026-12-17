@@ -1,7 +1,6 @@
 {
  "actions": [],
  "allow_bulk_edit": 1,
- "allow_rename": 1,
  "autoname": "field:check_key",
  "creation": "2026-12-15 14:37:30.566908",
  "doctype": "DocType",
@@ -43,6 +42,7 @@
    "fieldname": "enabled",
    "fieldtype": "Check",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Enabled"
   },
   {
@@ -54,7 +54,7 @@
    "options": "High\nMedium\nLow"
   },
   {
-   "description": "Used by checks that have one, for example days overdue. 0 uses the built-in default.",
+   "description": "0 uses the check's default.",
    "fieldname": "threshold",
    "fieldtype": "Int",
    "label": "Threshold"
@@ -106,7 +106,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-15 14:37:30.566908",
+ "modified": "2026-12-17 11:33:41.715107",
  "modified_by": "Administrator",
  "module": "Nila AI",
  "name": "Nila Check",
@@ -124,6 +124,18 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Nila Admin",
+   "share": 1,
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
@@ -131,5 +143,6 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "title_field": "title"
+ "title_field": "title",
+ "track_changes": 1
 }
