@@ -58,6 +58,86 @@ def r_todos(t, raw):
 		return Route("my_todos")
 
 
+_ONES = {
+	w: i
+	for i, w in enumerate(
+		"zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+	)
+}
+_TENS = {
+	w: 10 * (i + 2) for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())
+}
+_WORD = "|".join(sorted([*_ONES, *_TENS, "hundred", "dozen"], key=len, reverse=True))
+# "three", "twenty-five", "one hundred and twenty", "a dozen": number words joined by spaces, hyphens or "and"
+_PHRASE = rf"(?:{_WORD})(?:(?:[\s-]+|\s+and\s+)(?:{_WORD}))*"
+_UNIT = r"(?:x|nos|units|pcs|pieces|of)?"
+
+
+def words_to_int(phrase: str) -> int | None:
+	"""'three' -> 3, 'twenty-five' -> 25, 'one hundred and twenty' -> 120, 'a dozen' -> 12. None if it is not a valid count
+	('one two' and 'twenty twenty' are not numbers)."""
+	total = current = 0
+	last = None  # 'ones' 1-9, 'teen' 0 or 10-19, 'tens', 'hundred', 'dozen'
+	for tok in re.split(r"[\s-]+", phrase.lower().strip()):
+		if tok == "and" and last == "hundred":
+			continue
+		if tok == "a" and last is None:
+			continue
+		if tok in _ONES:
+			kind = "ones" if 1 <= _ONES[tok] <= 9 else "teen"
+			ok = last in (None, "hundred") or (kind == "ones" and last == "tens")
+			if not ok:
+				return None
+			current += _ONES[tok]
+		elif tok in _TENS:
+			if last not in (None, "hundred"):
+				return None
+			kind = "tens"
+			current += _TENS[tok]
+		elif tok == "hundred":
+			if last not in (None, "ones"):
+				return None
+			kind = "hundred"
+			current = max(current, 1) * 100
+		elif tok == "dozen":
+			if last == "hundred":
+				return None
+			kind = "dozen"
+			current = max(current, 1) * 12
+			total, current = total + current, 0
+			last = kind
+			continue
+		else:
+			return None
+		last = kind
+	n = total + current
+	return n if n > 0 else None
+
+
+def quantity_in(t: str, title: str, drop: tuple = ()) -> int | None:
+	"""The quantity in a typed or spoken request. Digits first, then number words. A number word is taken only beside the item's
+	name, or else after the customer and item names are removed, so a name such as 'Three Rivers' is not read as a count."""
+	title = (title or "").lower()
+	if title:
+		m = re.search(rf"(\d+)\s*{_UNIT}\s*{re.escape(title)}", t)
+		if m:
+			return int(m.group(1))
+		m = re.search(rf"\b({_PHRASE})\s*{_UNIT}\s*{re.escape(title)}", t)
+		if m and words_to_int(m.group(1)):
+			return words_to_int(m.group(1))
+	m = re.search(r"(\d+)", t)
+	if m:
+		return int(m.group(1))
+	rest = t
+	for name in sorted((d.lower() for d in (*drop, title) if d), key=len, reverse=True):
+		rest = rest.replace(name, " ")
+	for m in re.finditer(rf"\b({_PHRASE})\b", rest):
+		n = words_to_int(m.group(1))
+		if n:
+			return n
+	return None
+
+
 def r_draft_quote(t, raw):
 	if not re.search(r"\b(draft|create|make|prepare|raise)\b.*\b(quotation|quote)s?\b", t):
 		return None
@@ -66,10 +146,15 @@ def r_draft_quote(t, raw):
 	qty = None
 	if item:
 		title = frappe.db.get_value("Item", item, "item_name") or item
-		m = re.search(
-			rf"(\d+)\s*(?:x|nos|units|pcs|pieces|of)?\s*{re.escape(title.lower())}", t
-		) or re.search(r"(\d+)", t)
-		qty = int(m.group(1)) if m else None
+		names = tuple(
+			n
+			for n in (
+				customer,
+				frappe.db.get_value("Customer", customer, "customer_name") if customer else None,
+			)
+			if n
+		)
+		qty = quantity_in(t, title, names)
 	missing = [
 		label
 		for label, value in (("a customer", customer), ("an item", item), ("a quantity", qty))

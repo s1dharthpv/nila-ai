@@ -279,6 +279,8 @@ GOLDEN = [
 	("list overdue invoices older than 30 days", "sales_invoices_unpaid"),
 	("any invoice quantity differences?", None),
 	("show my approvals", "my_todos"),
+	("Draft a quotation for Harbor Foods three Part D", "draft_quotation"),
+	("Create a quotation for Maple Retail, a dozen Widget A", "draft_quotation"),
 ]
 
 
@@ -301,3 +303,89 @@ class TestFastPathGolden(IntegrationTestCase):
 			if got != expected:
 				wrong.append((text, expected, got))
 		self.assertEqual(wrong, [])
+
+
+class TestNumberWords(unittest.TestCase):
+	"""Spoken requests often arrive with the quantity as a word ("three") instead of a digit."""
+
+	def test_counts_in_words(self):
+		from nila_ai.brain.fastpath import words_to_int
+
+		table = {
+			"three": 3, "fourteen": 14, "twenty-five": 25, "twenty five": 25, "ninety nine": 99, "hundred": 100,
+			"two hundred fifty": 250, "one hundred and twenty": 120, "nine hundred ninety-nine": 999,
+			"a dozen": 12, "two dozen": 24,
+		}  # fmt: skip
+		self.assertEqual({k: words_to_int(k) for k in table}, table)
+
+	def test_things_that_are_not_counts_are_refused(self):
+		from nila_ai.brain.fastpath import words_to_int
+
+		for bad in (
+			"one two",
+			"one-two",
+			"twenty twenty",
+			"five five",
+			"ten five",
+			"twenty hundred",
+			"zero",
+			"banana",
+			"",
+			"and three",
+			"a",
+		):
+			self.assertIsNone(words_to_int(bad), bad)
+
+	def test_a_number_word_beside_the_item_is_the_quantity(self):
+		from nila_ai.brain.fastpath import quantity_in
+
+		self.assertEqual(
+			quantity_in("draft a quotation for harbor foods three part d", "Part D", ("Harbor Foods",)), 3
+		)
+		self.assertEqual(quantity_in("quote for acme, twenty-five of part d", "Part D", ("Acme",)), 25)
+		self.assertEqual(quantity_in("quote for acme: a dozen part d please", "Part D", ("Acme",)), 12)
+
+	def test_digits_still_win_and_a_name_that_holds_a_number_word_is_not_a_count(self):
+		from nila_ai.brain.fastpath import quantity_in
+
+		self.assertEqual(quantity_in("quote for acme, 7 part d", "Part D", ("Acme",)), 7)
+		self.assertEqual(quantity_in("quote for three rivers, five part d", "Part D", ("Three Rivers",)), 5)
+		self.assertIsNone(quantity_in("quote for three rivers, part d", "Part D", ("Three Rivers",)))
+		self.assertIsNone(quantity_in("quote for one stop shop, part d", "Part D", ("One Stop Shop",)))
+
+
+@unittest.skipUnless(
+	HAS_ERPNEXT and frappe.db.exists("Customer", "Harbor Foods"), "needs the seeded demo site"
+)
+class TestSpokenQuantities(IntegrationTestCase):
+	def qty(self, text):
+		from nila_ai.brain import fastpath
+
+		found = fastpath.route(text)
+		return (found.tool, (found.args or {}).get("qty"), found.clarify)
+
+	def test_the_request_that_failed_by_voice_now_routes(self):
+		self.assertEqual(
+			self.qty("draft a quotation for Harbor Foods three Part D")[:2], ("draft_quotation", 3)
+		)
+
+	def test_other_spoken_forms(self):
+		self.assertEqual(
+			self.qty("Draft a quotation for Coastal Traders for twelve Gadget C")[:2], ("draft_quotation", 12)
+		)
+		self.assertEqual(
+			self.qty("Create a quotation for Maple Retail, a dozen Widget A")[:2], ("draft_quotation", 12)
+		)
+		self.assertEqual(
+			self.qty("prepare a quote for Harbor Foods twenty-five Part D")[:2], ("draft_quotation", 25)
+		)
+
+	def test_digits_are_unchanged(self):
+		self.assertEqual(
+			self.qty("Create a quotation for Maple Retail, 5 Part D")[:2], ("draft_quotation", 5)
+		)
+
+	def test_no_quantity_still_asks_for_one(self):
+		tool, _qty, clarify = self.qty("draft a quotation for Harbor Foods Part D")
+		self.assertIsNone(tool)
+		self.assertIn("a quantity", clarify)
