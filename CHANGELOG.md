@@ -14,7 +14,7 @@ Found by running real models against 0.1.0.
 - **Findings tool.** With a model connected, people can ask about open findings in chat ("which orders were delivered but not billed?"). The tool is read-only and shows only findings for records the person may read. Add `findings_open` to a role's tools to allow it.
 
 ### Known limits (checked 2026-12-16)
-- Tested with one small local model and one hosted model (Groq gpt-oss-20b). Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.
+- Tested with one small local model and one hosted model (Groq gpt-oss-20b). The 0.1.1 fixes were checked on Groq: a two-part question was answered in full, the findings tool listed all four open findings correctly, and no currency symbol was added. Claude and Gemini have not completed a test. With a local model on a CPU, a full tool menu can take minutes per answer.
 
 ## 0.1.0 - first release
 
